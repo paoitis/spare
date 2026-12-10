@@ -45,6 +45,7 @@
     t4130: { label: "CRA T4130 Employers' Guide - Taxable Benefits and Allowances (RRSP, TFSA)", url: "https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4130/employers-guide-taxable-benefits-allowances.html", year: "2026" },
     ita6: { label: "Income Tax Act s. 6(1)(a)(i) - employer DPSP contributions are not an employment benefit", url: "https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-6.html", year: "2026" },
     limits: { label: "CRA - MP, DB, RRSP, DPSP, ALDA, TFSA limits, YMPE and YAMPE", url: "https://www.canada.ca/en/revenue-agency/services/tax/registered-plans-administrators/pspa/mp-rrsp-dpsp-tfsa-limits-ympe.html", year: "2026" },
+    secopt: { label: "CRA T4130 Employers' Guide - Taxable Benefits and Allowances: ESPP / security options (box 14, code 38; CPP yes, EI no)", url: "https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4130/employers-guide-taxable-benefits-allowances.html", year: "2026" },
     tfsaRoom: { label: "CRA - TFSA contributions and contribution room", url: "https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/tax-free-savings-account/contributions.html", year: "2026" },
     rrspRoom: { label: "CRA - How contributions affect your RRSP deduction limit", url: "https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/rrsps-related-plans/contributing-a-rrsp-prpp/contributions-affect-your-rrsp-prpp-deduction-limit.html", year: "2026" },
     l10100: { label: "CRA - Line 10100 Employment income", url: "https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/about-your-tax-return/tax-return/completing-a-tax-return/personal-income/line-10100-employment-income.html", year: "2026" }
@@ -179,13 +180,18 @@
     } else if (c.erType === "flat") er = Math.max(0, Number(c.erValue) || 0);
     else if (c.erType === "pct") er = grossPerPeriod * Math.max(0, Number(c.erValue) || 0) / 100;
     const acct = c.erAccount === "dpsp" || c.erAccount === "tfsa" ? c.erAccount : "rrsp";
-    return { eeRrsp: eeRrsp, eeTfsa: eeTfsa, er: er, erAccount: acct, erWithdrawable: c.erWithdrawable !== false && c.erWithdrawable !== "0" };
+    // ESPP: employee buys shares with after-tax pay; employer match is a security-options benefit (T4 box 14, code 38).
+    const eeEspp = perPeriodAmount(c.esppMode, c.esppValue, grossPerPeriod);
+    const eCap = c.esppMatchCapMode === "amount" ? Math.max(0, Number(c.esppMatchCap) || 0) : (c.esppMatchCap ? grossPerPeriod * (Number(c.esppMatchCap) || 0) / 100 : Infinity);
+    const erEspp = Math.min(eeEspp, eCap) * Math.max(0, Number(c.esppMatchPct) || 0) / 100;
+    return { eeRrsp: eeRrsp, eeTfsa: eeTfsa, er: er, erAccount: acct, eeEspp: eeEspp, erEspp: erEspp, erWithdrawable: c.erWithdrawable !== false && c.erWithdrawable !== "0" };
   }
-  function computeTax(gross, prov, rrspDeduct, rpp, union, erRrsp, erTfsa, erWithdrawable) {
-    const pensionable = gross + erRrsp + erTfsa;
-    const insurable = gross + erTfsa + (erWithdrawable ? erRrsp : 0);
+  function computeTax(gross, prov, rrspDeduct, rpp, union, erRrsp, erTfsa, erWithdrawable, erEspp) {
+    erEspp = erEspp || 0;
+    const pensionable = gross + erRrsp + erTfsa + erEspp;   // security options: pensionable
+    const insurable = gross + erTfsa + (erWithdrawable ? erRrsp : 0); // security options: non-cash, not insurable
     const c = contributions(pensionable, prov, insurable);
-    const income = gross + erRrsp + erTfsa;
+    const income = gross + erRrsp + erTfsa + erEspp;
     const A = pos(income - rrspDeduct - erRrsp - rpp - union - c.cppEnhanced);
     let fedTax = federalTax(A, FED.R[0] * (c.cppBase + c.ei + c.qpip), gross).tax;
     if (prov === "QC") fedTax = fedTax * (1 - FED.abatementQC);
@@ -201,24 +207,28 @@
     const sv = payrollSavings(opts.contrib, gpp);
     const eeRrsp = sv.eeRrsp * periods, eeTfsa = sv.eeTfsa * periods, er = sv.er * periods;
     const erRrsp = sv.erAccount === "rrsp" ? er : 0, erTfsa = sv.erAccount === "tfsa" ? er : 0, erDpsp = sv.erAccount === "dpsp" ? er : 0;
-    const t = computeTax(gross, prov, rrsp + eeRrsp, rpp, union, erRrsp, erTfsa, sv.erWithdrawable);
+    const eeEspp = sv.eeEspp * periods, erEspp = sv.erEspp * periods;
+    const t = computeTax(gross, prov, rrsp + eeRrsp, rpp, union, erRrsp, erTfsa, sv.erWithdrawable, erEspp);
     const c = t.c, fedTax = t.fedTax, provTax = t.provTax, pr = t.pr;
     const deductions = fedTax + provTax + c.cpp + c.cpp2 + c.ei + c.qpip + rpp + union;
-    const savedEE = eeRrsp + eeTfsa;
+    const savedEE = eeRrsp + eeTfsa + eeEspp;
+    const noE = computeTax(gross, prov, rrsp + eeRrsp, rpp, union, erRrsp, erTfsa, sv.erWithdrawable, 0);
+    const esppExtraTax = (fedTax + provTax + c.cpp + c.cpp2) - (noE.fedTax + noE.provTax + noE.c.cpp + noE.c.cpp2);
     const net = gross - deductions - rrsp - savedEE;
     // tax saved by the RRSP contributions (payroll + other): same pay without them
-    const noR = computeTax(gross, prov, 0, rpp, union, erRrsp, erTfsa, sv.erWithdrawable);
+    const noR = computeTax(gross, prov, 0, rpp, union, erRrsp, erTfsa, sv.erWithdrawable, erEspp);
     const rrspTaxSaved = pos((noR.fedTax + noR.provTax) - (fedTax + provTax));
     let marginal = null;
     if (gross > 0) {
-      const t2 = computeTax(gross + 100, prov, rrsp + eeRrsp, rpp, union, erRrsp, erTfsa, sv.erWithdrawable);
+      const t2 = computeTax(gross + 100, prov, rrsp + eeRrsp, rpp, union, erRrsp, erTfsa, sv.erWithdrawable, erEspp);
       marginal = ((t2.fedTax + t2.provTax) - (fedTax + provTax)) / 100;
     }
     return {
       gross: r2(gross), taxable: r2(t.A), federal: r2(fedTax), provincial: pr ? r2(provTax) : null, provincialAvailable: !!pr,
       cpp: c.cpp, cpp2: c.cpp2, ei: c.ei, qpip: c.qpip, rrsp: r2(rrsp), rpp: r2(rpp), union: r2(union),
-      savings: { eeRrsp: r2(eeRrsp), eeTfsa: r2(eeTfsa), erRrsp: r2(erRrsp), erTfsa: r2(erTfsa), erDpsp: r2(erDpsp), employee: r2(savedEE), employer: r2(er), total: r2(savedEE + er),
-        perPeriod: { eeRrsp: r2(sv.eeRrsp), eeTfsa: r2(sv.eeTfsa), er: r2(sv.er) }, erAccount: sv.erAccount, rrspTaxSaved: r2(rrspTaxSaved) },
+      savings: { eeRrsp: r2(eeRrsp), eeTfsa: r2(eeTfsa), erRrsp: r2(erRrsp), erTfsa: r2(erTfsa), erDpsp: r2(erDpsp), employee: r2(savedEE), employer: r2(er + erEspp), total: r2(savedEE + er + erEspp),
+        perPeriod: { eeRrsp: r2(sv.eeRrsp), eeTfsa: r2(sv.eeTfsa), er: r2(sv.er), eeEspp: r2(sv.eeEspp), erEspp: r2(sv.erEspp) }, erAccount: sv.erAccount, rrspTaxSaved: r2(rrspTaxSaved),
+        eeEspp: r2(eeEspp), erEspp: r2(erEspp), esppExtraTax: r2(esppExtraTax) },
       net: r2(net), perPeriod: r2(net / periods), perMonth: r2(net / 12), periods: periods,
       averageRate: gross > 0 ? (fedTax + provTax) / gross : 0, marginalRate: marginal,
       savingsRate: gross > 0 ? (savedEE + er) / gross : 0,

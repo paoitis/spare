@@ -225,6 +225,9 @@ details.card > summary::-webkit-details-marker { display: none; }
 details.card > summary .card-title { margin: 0; flex: none; }
 details.card > summary .dt-sum { flex: 1; min-width: 0; text-align: right; font-size: 13px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 details.card[open] > summary .dt-sum { display: none; }
+.sav-sub { margin-top: 12px; padding: 12px 12px 2px; border-radius: 14px; border: 1px solid var(--glass-border, rgba(0,0,0,.08)); background: rgba(175,82,222,.06); }
+.sav-sub-title { font-size: 13px; font-weight: 700; letter-spacing: .3px; text-transform: uppercase; color: #AF52DE; margin-bottom: 8px; }
+.tax-two > * { min-width: 0; }
 details.card > summary .dt-chev { flex: none; color: var(--text-secondary); transform: rotate(90deg); transition: transform .28s cubic-bezier(.2,.8,.2,1); }
 details.card:not([open]) > summary .dt-chev { transform: rotate(0deg); }
 details.card > summary:focus-visible { outline: 2px solid var(--accent, #34C759); outline-offset: 2px; }
@@ -1549,17 +1552,18 @@ html { background: var(--bg); }
     const s = e.savings;
     const gross = Math.max(0, Number(s.gross) || 0);
     const acct = s.erAccount === "dpsp" || s.erAccount === "tfsa" ? s.erAccount : "rrsp";
-    const out = { gross: gross, rrsp: savingsAmount(s.rrsp, gross), tfsa: savingsAmount(s.tfsa, gross), employer: savingsAmount(s.employer, gross), erAccount: acct, takeHome: Number(e.amount) || 0, rrspTaxSaved: Math.max(0, Number(s.rrspTaxSavedPerPay) || 0) };
-    if (!(out.rrsp || out.tfsa || out.employer || out.gross)) return null;
+    const out = { gross: gross, rrsp: savingsAmount(s.rrsp, gross), tfsa: savingsAmount(s.tfsa, gross), employer: savingsAmount(s.employer, gross), erAccount: acct, takeHome: Number(e.amount) || 0,
+      espp: savingsAmount(s.espp, gross), esppEmployer: savingsAmount(s.esppEmployer, gross), esppName: String(s.esppName || "").trim(), esppExtraTax: Math.max(0, Number(s.esppExtraTaxPerPay) || 0), rrspTaxSaved: Math.max(0, Number(s.rrspTaxSavedPerPay) || 0) };
+    if (!(out.rrsp || out.tfsa || out.employer || out.espp || out.esppEmployer || out.gross)) return null;
     return out;
   }
   function emptySavingsTotals() {
-    return { accounts: { rrsp: { employee: 0, employer: 0 }, tfsa: { employee: 0, employer: 0 }, dpsp: { employee: 0, employer: 0 } }, employee: 0, employer: 0, total: 0, gross: 0, takeHome: 0, grossKnown: 0, rrspTaxSaved: 0, contributions: [] };
+    return { accounts: { rrsp: { employee: 0, employer: 0 }, tfsa: { employee: 0, employer: 0 }, dpsp: { employee: 0, employer: 0 }, espp: { employee: 0, employer: 0 } }, employee: 0, esppExtraTax: 0, employer: 0, total: 0, gross: 0, takeHome: 0, grossKnown: 0, rrspTaxSaved: 0, contributions: [] };
   }
   function addSavingsTotals(a, b) {
-    ["rrsp", "tfsa", "dpsp"].forEach(function (k) { a.accounts[k].employee += b.accounts[k].employee; a.accounts[k].employer += b.accounts[k].employer; });
+    ["rrsp", "tfsa", "dpsp", "espp"].forEach(function (k) { a.accounts[k].employee += b.accounts[k].employee; a.accounts[k].employer += b.accounts[k].employer; });
     a.employee += b.employee; a.employer += b.employer; a.total += b.total; a.gross += b.gross; a.takeHome += b.takeHome; a.grossKnown += b.grossKnown; a.rrspTaxSaved += b.rrspTaxSaved;
-    a.contributions = a.contributions.concat(b.contributions);
+    a.contributions = a.contributions.concat(b.contributions); a.esppExtraTax += b.esppExtraTax || 0;
     return a;
   }
   // Contributions land on the actual pay dates of salary entries (same schedule as depositsInMonth). uptoISO limits to dates on or before it.
@@ -1571,10 +1575,12 @@ html { background: var(--bg); }
       depositsInMonth(e, year, month).forEach(function (d) {
         if (uptoISO && d.date > uptoISO) return;
         out.accounts.rrsp.employee += sv.rrsp; out.accounts.tfsa.employee += sv.tfsa; out.accounts[sv.erAccount].employer += sv.employer;
-        out.employee += sv.rrsp + sv.tfsa; out.employer += sv.employer; out.total += sv.rrsp + sv.tfsa + sv.employer;
+        out.accounts.espp.employee += sv.espp; out.accounts.espp.employer += sv.esppEmployer;
+        out.employee += sv.rrsp + sv.tfsa + sv.espp; out.employer += sv.employer + sv.esppEmployer; out.total += sv.rrsp + sv.tfsa + sv.employer + sv.espp + sv.esppEmployer;
+        out.esppExtraTax += sv.esppExtraTax;
         out.rrspTaxSaved += sv.rrspTaxSaved;
         if (sv.gross) { out.gross += sv.gross; out.takeHome += sv.takeHome; out.grossKnown += 1; }
-        out.contributions.push({ date: d.date, name: e.name, rrsp: sv.rrsp, tfsa: sv.tfsa, employer: sv.employer, erAccount: sv.erAccount });
+        out.contributions.push({ date: d.date, name: e.name, rrsp: sv.rrsp, tfsa: sv.tfsa, employer: sv.employer, erAccount: sv.erAccount, espp: sv.espp, esppEmployer: sv.esppEmployer, esppName: sv.esppName });
       });
     });
     return out;
@@ -2093,8 +2099,13 @@ html { background: var(--bg); }
     return [BENEFIT_PRESETS[BENEFIT_PRESETS.length - 1]];
   }
 
+  // Name-only presets: no price is filled in, the user enters their own.
+  const EXTRA_PRESETS = [
+    { name: "Tesla Premium Connectivity", cost: "", cycle: "monthly" }
+  ];
   function presetsForCurrency(currency) {
-    return PRESETS.map(function (p) {
+    return PRESETS.concat(EXTRA_PRESETS).map(function (p) {
+      if (p.cost === "" ) return Object.assign({}, p, { priceNote: "Enter your price" });
       if (!currency || currency === "CAD") return p;
       return { name: p.name, cost: "", cycle: p.cycle, plan: p.plan, priceNote: "Enter your price" };
     });
@@ -2319,6 +2330,8 @@ html { background: var(--bg); }
       if (sv.rrsp) lines.push(["Savings", i.name + " - RRSP (employee)", sv.rrsp.toFixed(2), i.frequency, i.nextPayment, "per paycheque"].map(csvEscape).join(","));
       if (sv.tfsa) lines.push(["Savings", i.name + " - TFSA (employee)", sv.tfsa.toFixed(2), i.frequency, i.nextPayment, "per paycheque"].map(csvEscape).join(","));
       if (sv.employer) lines.push(["Savings", i.name + " - Employer match (" + sv.erAccount.toUpperCase() + ")", sv.employer.toFixed(2), i.frequency, i.nextPayment, "per paycheque"].map(csvEscape).join(","));
+      if (sv.espp) lines.push(["Savings", i.name + " - ESPP" + (sv.esppName ? " " + sv.esppName : "") + " (employee)", sv.espp.toFixed(2), i.frequency, i.nextPayment, "per paycheque"].map(csvEscape).join(","));
+      if (sv.esppEmployer) lines.push(["Savings", i.name + " - Employer match (ESPP" + (sv.esppName ? " " + sv.esppName : "") + ")", sv.esppEmployer.toFixed(2), i.frequency, i.nextPayment, "per paycheque"].map(csvEscape).join(","));
     });
     (d.fixedExpenses || []).forEach(function (f) {
       lines.push(["Fixed expense", f.name, f.amount, f.frequency, f.nextDue, f.category || ""].map(csvEscape).join(","));
@@ -4056,7 +4069,8 @@ html { background: var(--bg); }
   }
   function taxContrib(t) {
     return { rrspMode: t.rrspMode, rrspValue: t.rrspValue, tfsaMode: t.tfsaMode, tfsaValue: t.tfsaValue, erType: t.erType, erMatchPct: t.erMatchPct, erMatchCap: t.erMatchCap,
-      erMatchOn: t.erMatchOn, erValue: t.erValue, erAccount: t.erAccount, erWithdrawable: t.erWithdrawable !== "0" };
+      erMatchOn: t.erMatchOn, erValue: t.erValue, erAccount: t.erAccount, erWithdrawable: t.erWithdrawable !== "0",
+      esppMode: t.esppMode, esppValue: t.esppValue, esppMatchPct: t.esppMatchPct, esppMatchCap: t.esppMatchCap, esppMatchCapMode: t.esppMatchCapMode };
   }
   function caTakeHome(t) { return TX.canadaTakeHome({ pay: t.pay, frequency: t.frequency, prov: t.prov, rrsp: t.rrsp, rpp: t.rpp, union: t.union, contrib: taxContrib(t) }); }
   function freqButtons(t) {
@@ -4076,6 +4090,13 @@ html { background: var(--bg); }
       (er === "flat" || er === "pct" ? taxField("erValue", er === "pct" ? "Employer % of gross" : "Employer amount per paycheque", "", t.erValue) : "") +
       (er !== "none" ? selField("erAccount", "Employer money goes to", t.erAccount, [["rrsp", "Group RRSP"], ["dpsp", "DPSP"], ["tfsa", "TFSA"]]) : "") +
       (er !== "none" && (t.erAccount || "rrsp") === "rrsp" ? selField("erWithdrawable", "Can you withdraw the employer's RRSP money while employed?", t.erWithdrawable, [["1", "Yes (cash benefit: CPP and EI apply)"], ["0", "No (non-cash: CPP only, no EI)"]]) : "") +
+      '<div class="sav-sub"><div class="sav-sub-title">ESPP / company stock</div>' +
+        '<div class="tax-two">' + selField("esppMode", "Your ESPP contribution", t.esppMode, modes) + taxField("esppValue", t.esppMode === "pct" ? "ESPP %" : "ESPP per paycheque", "", t.esppValue) + "</div>" +
+        '<div class="tax-two">' + taxField("esppMatchPct", "Employer match % (e.g. 25, 50, 100)", "", t.esppMatchPct, { placeholder: "e.g. 50" }) +
+          selField("esppMatchCapMode", "Match cap type", t.esppMatchCapMode, [["pct", "% of salary"], ["amount", "Amount per paycheque"]]) + "</div>" +
+        taxField("esppMatchCap", t.esppMatchCapMode === "amount" ? "Match cap (amount per paycheque, optional)" : "Match cap (% of salary, optional)", "", t.esppMatchCap) +
+        '<p class="hint" style="text-align:left">Your ESPP contribution comes from after-tax pay, so it doesn\'t lower tax withheld. The employer\'s ESPP contribution is a taxable security-options benefit reported in T4 box 14 and code 38; CPP applies, EI does not.</p>' +
+      "</div>" +
       '<p class="hint" style="text-align:left">Payroll RRSP lowers income tax withheld, not CPP or EI. TFSA comes from after-tax pay. Employer RRSP or TFSA money is a taxable benefit; employer DPSP money is not (it shows as a pension adjustment in T4 box 52).</p>' +
       "</div>";
   }
@@ -4097,6 +4118,9 @@ html { background: var(--bg); }
       (sv.total > 0 ? '<div class="card tax-card" id="tax-savings"><h3 class="card-title">Your savings from pay (paycheque / month / year)</h3>' +
         (sv.eeRrsp ? taxRow("RRSP (you)", per(sv.eeRrsp)) : "") + (sv.eeTfsa ? taxRow("TFSA (you)", per(sv.eeTfsa)) : "") +
         (sv.employer ? taxRow("Employer match (" + sv.erAccount.toUpperCase() + ")", per(sv.employer)) : "") +
+        (sv.eeEspp ? taxRow("ESPP (you)", per(sv.eeEspp)) : "") +
+        (sv.erEspp ? taxRow("Employer match (ESPP)", per(sv.erEspp)) : "") +
+        (sv.erEspp ? taxRow("Extra tax from the employer's ESPP benefit (tax + CPP, per year)", money(sv.esppExtraTax)) : "") +
         taxRow("Total saved a year, including the employer's part", money(sv.total), true) +
         taxRow("Income tax saved by your RRSP contributions", money(sv.rrspTaxSaved)) +
         taxRow("Savings rate (all contributions ÷ gross)", pct(r.savingsRate)) + "</div>" : "") +
@@ -4257,14 +4281,20 @@ html { background: var(--bg); }
       '<label class="tax-field"><span class="tf-label">TFSA from your pay</span><input class="field" id="f-stfsa" value="' + esc(s.tfsa || "") + '" placeholder="e.g. 50"></label>' +
       '<label class="tax-field"><span class="tf-label">Employer match per paycheque</span><input class="field" id="f-semp" value="' + esc(s.employer || "") + '" placeholder="e.g. 62.50 or 2.5%"></label>' +
       '<label class="tax-field"><span class="tf-label">Employer match goes to</span><select class="field" id="f-sacct">' + [["rrsp", "Group RRSP"], ["dpsp", "DPSP"], ["tfsa", "TFSA"]].map(function (o) { return '<option value="' + o[0] + '"' + ((s.erAccount || "rrsp") === o[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select></label>" +
-      "</details>";
+      '<div class="sav-sub" id="f-espp"><div class="sav-sub-title">ESPP / company stock</div>' +
+        '<label class="tax-field"><span class="tf-label">Your ESPP contribution per paycheque</span><input class="field" id="f-sespp" value="' + esc(s.espp || "") + '" placeholder="e.g. 100 or 5%"></label>' +
+        '<label class="tax-field"><span class="tf-label">Employer match per paycheque</span><input class="field" id="f-sesppemp" value="' + esc(s.esppEmployer || "") + '" placeholder="e.g. 50 or 2.5%"></label>' +
+        '<label class="tax-field"><span class="tf-label">Company name or ticker (optional)</span><input class="field" id="f-sesppname" value="' + esc(s.esppName || "") + '" placeholder="e.g. company name"></label>' +
+        '<p class="hint" style="text-align:left">Your ESPP contribution comes from after-tax pay. The employer\'s contribution is a taxable security-options benefit (T4 box 14, code 38): CPP applies, EI does not.</p>' +
+      "</div></details>";
   }
   function readSavingsForm() {
     const g = function (id) { const el = document.getElementById(id); return el ? String(el.value || "").trim() : ""; };
-    const out = { gross: g("f-sgross"), rrsp: g("f-srrsp"), tfsa: g("f-stfsa"), employer: g("f-semp"), erAccount: g("f-sacct") || "rrsp" };
-    if (!out.gross && !out.rrsp && !out.tfsa && !out.employer) return null;
+    const out = { gross: g("f-sgross"), rrsp: g("f-srrsp"), tfsa: g("f-stfsa"), employer: g("f-semp"), erAccount: g("f-sacct") || "rrsp", espp: g("f-sespp"), esppEmployer: g("f-sesppemp"), esppName: g("f-sesppname") };
+    if (!out.gross && !out.rrsp && !out.tfsa && !out.employer && !out.espp && !out.esppEmployer) return null;
     const ex = sheetContext && sheetContext.id ? state.income.find(function (i) { return i.id === sheetContext.id; }) : null;
     if (ex && ex.savings && ex.savings.rrspTaxSavedPerPay && ex.savings.rrsp === out.rrsp && ex.savings.gross === out.gross) out.rrspTaxSavedPerPay = ex.savings.rrspTaxSavedPerPay;
+    if (ex && ex.savings && ex.savings.esppExtraTaxPerPay && ex.savings.esppEmployer === out.esppEmployer && ex.savings.gross === out.gross) out.esppExtraTaxPerPay = ex.savings.esppExtraTaxPerPay;
     return out;
   }
   function payBreakdownHtml(ym) {
@@ -4287,11 +4317,11 @@ html { background: var(--bg); }
     const month = L.savingsSummary(state.income, ym.year, ym.month);
     const ytd = L.savingsYear(state.income, ym.year, today);
     const year = L.savingsYear(state.income, ym.year);
-    const names = { rrsp: "RRSP", tfsa: "TFSA", dpsp: "DPSP" };
+    const names = { rrsp: "RRSP", tfsa: "TFSA", dpsp: "DPSP", espp: "ESPP / Company stock" };
     const acctRows = function (t) {
-      return ["rrsp", "tfsa", "dpsp"].filter(function (k) { return t.accounts[k].employee || t.accounts[k].employer; }).map(function (k) {
+      return ["rrsp", "tfsa", "dpsp", "espp"].filter(function (k) { return t.accounts[k].employee || t.accounts[k].employer; }).map(function (k) {
         const a = t.accounts[k];
-        return '<div class="row"><span class="glyph" style="background:' + (k === "rrsp" ? "#34C759" : k === "tfsa" ? "#007AFF" : "#FF9500") + ';font-size:11px">' + names[k] + '</span><span class="grow"><div class="title">' + names[k] + "</div>" +
+        return '<div class="row"><span class="glyph" style="background:' + (k === "rrsp" ? "#34C759" : k === "tfsa" ? "#007AFF" : k === "espp" ? "#AF52DE" : "#FF9500") + ';font-size:' + (k === "espp" ? "9" : "11") + 'px">' + (k === "espp" ? "ESPP" : names[k]) + '</span><span class="grow"><div class="title">' + names[k] + "</div>" +
           '<div class="sub">You ' + esc(money(a.employee)) + (a.employer ? " · Employer match " + esc(money(a.employer)) : "") + '</div></span><span class="meta"><div class="amount tabular">' + esc(money(a.employee + a.employer)) + "</div></span></div>";
       }).join("");
     };
@@ -4307,9 +4337,10 @@ html { background: var(--bg); }
         taxRow("Full year (you)", money(year.employee)) + taxRow("Full year (employer match)", money(year.employer)) + taxRow("Full year total", money(year.total), true) +
         taxRow("Estimated income tax saved by RRSP (full year)", year.rrspTaxSaved ? money(year.rrspTaxSaved) : "Use the Taxes & Benefits calculator") +
         taxRow("Savings rate (you + employer) ÷ gross", year.gross > 0 ? pct(L.savingsRate(year)) : "—") +
+        (year.esppExtraTax ? taxRow("Extra tax from the employer's ESPP benefit (full year)", money(year.esppExtraTax)) : "") +
       "</div>" +
       '<h2 class="group-title">Contributions this month</h2><div class="group" id="savings-list">' + month.contributions.map(function (c) {
-        return '<div class="row"><span class="grow"><div class="title">' + esc(c.name) + '</div><div class="sub">' + esc(dateFmt.format(L.parseISODate(c.date))) + (c.rrsp ? " · RRSP " + esc(money(c.rrsp)) : "") + (c.tfsa ? " · TFSA " + esc(money(c.tfsa)) : "") + (c.employer ? " · Employer match (" + c.erAccount.toUpperCase() + ") " + esc(money(c.employer)) : "") + '</div></span><span class="meta"><div class="amount tabular">' + esc(money(c.rrsp + c.tfsa + c.employer)) + "</div></span></div>";
+        return '<div class="row"><span class="grow"><div class="title">' + esc(c.name) + '</div><div class="sub">' + esc(dateFmt.format(L.parseISODate(c.date))) + (c.rrsp ? " · RRSP " + esc(money(c.rrsp)) : "") + (c.tfsa ? " · TFSA " + esc(money(c.tfsa)) : "") + (c.employer ? " · Employer match (" + c.erAccount.toUpperCase() + ") " + esc(money(c.employer)) : "") + (c.espp ? " · ESPP " + esc(money(c.espp)) : "") + (c.esppEmployer ? " · Employer match (ESPP) " + esc(money(c.esppEmployer)) : "") + '</div></span><span class="meta"><div class="amount tabular">' + esc(money(c.rrsp + c.tfsa + c.employer + (c.espp || 0) + (c.esppEmployer || 0))) + "</div></span></div>";
       }).join("") + "</div>" +
       '<p class="hint" style="text-align:left">Contributions are placed on each pay date. They are savings, so they are left out of Income and Spending. Check your RRSP and TFSA room in your CRA account.</p>';
   }
@@ -4337,7 +4368,9 @@ html { background: var(--bg); }
     if (!ph && r.savings && (r.savings.total > 0 || r.gross > 0)) {
       const sp = r.savings.perPeriod;
       entry.savings = { gross: String(Number(t.pay) || 0), rrsp: sp.eeRrsp ? sp.eeRrsp.toFixed(2) : "", tfsa: sp.eeTfsa ? sp.eeTfsa.toFixed(2) : "", employer: sp.er ? sp.er.toFixed(2) : "", erAccount: r.savings.erAccount,
-        rrspTaxSavedPerPay: r.savings.rrspTaxSaved ? (r.savings.rrspTaxSaved / r.periods).toFixed(2) : "" };
+        rrspTaxSavedPerPay: r.savings.rrspTaxSaved ? (r.savings.rrspTaxSaved / r.periods).toFixed(2) : "",
+        espp: sp.eeEspp ? sp.eeEspp.toFixed(2) : "", esppEmployer: sp.erEspp ? sp.erEspp.toFixed(2) : "", esppName: t.esppName || "",
+        esppExtraTaxPerPay: r.savings.esppExtraTax ? (r.savings.esppExtraTax / r.periods).toFixed(2) : "" };
     } else if (ph) entry.savings = { gross: String(Number(t.pay) || 0), rrsp: "", tfsa: "", employer: "", erAccount: "rrsp" };
     const ex = state.income.find(function (i) { return i.fromTaxCalc; });
     if (ex) Object.assign(ex, entry); else state.income.push(Object.assign({ id: uid() }, entry));
@@ -4821,7 +4854,7 @@ html { background: var(--bg); }
           return '<button type="button" data-cycle="' + c + '" class="' + (s.cycle === c ? "on" : "") + '">' + cycleLabel(c) + "</button>";
         }).join("") + "</div></div>" +
       '<div class="form-group"><label for="f-renew">Next renewal</label><input class="field" id="f-renew" type="date" value="' + esc(s.nextRenewal) + '"></div>' +
-      (sub && sub._fromPreset ? '<p class="hint">' + (state.currency === "CAD" ? "Price is approximate and based on a typical Canadian plan. Edit it before saving if yours is different." : "Preset prices are Canadian approximations and are left blank in other currencies. Enter your own price — no conversion is applied.") + "</p>" : "") +
+      (sub && sub._fromPreset && (sub.cost === "" || sub.cost == null) ? '<p class="hint">No price is filled in for this one. Enter the amount you pay.</p>' : sub && sub._fromPreset ? '<p class="hint">' + (state.currency === "CAD" ? "Price is approximate and based on a typical Canadian plan. Edit it before saving if yours is different." : "Preset prices are Canadian approximations and are left blank in other currencies. Enter your own price — no conversion is applied.") + "</p>" : "") +
       (sub && sub.id ? '<button type="button" class="destructive" id="btn-delete">Delete subscription</button>' : "");
   }
 
@@ -5526,13 +5559,13 @@ html { background: var(--bg); }
     persist();
     render();
   });
-  document.getElementById("content").addEventListener("click", function (e) {
+  document.getElementById("app").addEventListener("click", function (e) {
     const sum = e.target.closest("details.collapsible > summary");
     if (!sum) return;
     e.preventDefault();
     toggleCollapse(sum.parentNode);
   }, true);
-  document.getElementById("content").addEventListener("click", function (e) {
+  document.getElementById("app").addEventListener("click", function (e) {
     const openTab = e.target.closest("[data-open-tab]");
     if (openTab) {
       state.tab = openTab.getAttribute("data-open-tab");
@@ -5742,7 +5775,7 @@ html { background: var(--bg); }
       render();
     }
   });
-  document.getElementById("content").addEventListener("click", function (e) {
+  document.getElementById("app").addEventListener("click", function (e) {
     const b = e.target.closest("#g-cycle button[data-gcycle]");
     if (!b) return;
     state.grocery.cycle = b.getAttribute("data-gcycle");
