@@ -217,6 +217,20 @@ img { max-width: 100%; }
   padding: 16px;
   box-shadow: var(--shadow);
 }
+/* Consistent vertical gap between stacked cards and grouped lists. */
+#content > .card + .card, #content > .card + .group, #content > .group + .card, #content > .group + .group,
+#content > .card + section.card, #content > section + .card, #content > .card + h2.group-title, #content > .card + .action-stack { margin-top: 16px; }
+details.card > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; -webkit-tap-highlight-color: transparent; border-radius: 12px; }
+details.card > summary::-webkit-details-marker { display: none; }
+details.card > summary .card-title { margin: 0; flex: none; }
+details.card > summary .dt-sum { flex: 1; min-width: 0; text-align: right; font-size: 13px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+details.card[open] > summary .dt-sum { display: none; }
+details.card > summary .dt-chev { flex: none; color: var(--text-secondary); transform: rotate(90deg); transition: transform .28s cubic-bezier(.2,.8,.2,1); }
+details.card:not([open]) > summary .dt-chev { transform: rotate(0deg); }
+details.card > summary:focus-visible { outline: 2px solid var(--accent, #34C759); outline-offset: 2px; }
+details.card > .dt-body { overflow: hidden; }
+details.card > .dt-body > :first-child { margin-top: 10px; }
+@media (prefers-reduced-motion: reduce) { details.card > summary .dt-chev, details.card > .dt-body { transition: none !important; } }
 .group {
   background: var(--grouped);
   border-radius: var(--radius-lg);
@@ -472,7 +486,7 @@ img { max-width: 100%; }
 
 /* Sheets */
 .backdrop {
-  position: absolute;
+  position: fixed;
   inset: 0;
   background: rgba(0,0,0,.4);
   z-index: 45;
@@ -482,8 +496,11 @@ img { max-width: 100%; }
 }
 .backdrop.show { opacity: 1; pointer-events: auto; }
 .sheet {
-  position: absolute;
+  position: fixed;
   left: 0; right: 0; bottom: 0;
+  width: 100%;
+  max-width: 430px;
+  margin: 0 auto;
   max-height: 93%;
   background: var(--bg);
   border-radius: 16px 16px 0 0;
@@ -3836,14 +3853,57 @@ html { background: var(--bg); }
   function fixedVsVariableCardHtml(f, title) {
     const base = f.fixed + f.variable;
     const pctF = base > 0 && !isHidden() ? Math.round((f.fixed / base) * 100) : null;
-    return '<div class="card fvv" id="fixed-vs-variable"><h3 class="card-title">' + esc(title || "Fixed vs. variable spending") + "</h3>" + splitBarHtml(f) +
+    const parts = [["fixed bills", f.fixed], ["variable", f.variable], ["subscriptions", f.subs]].sort(function (a, b) { return b[1] - a[1]; });
+    const short = { "fixed bills": "Fixed", "variable": "Variable", "subscriptions": "Subscriptions" };
+    const fsum = f.total > 0 ? short[parts[0][0]] + (isHidden() ? "" : " " + Math.round((parts[0][1] / f.total) * 100) + "%") : "No spending yet";
+    return collapsibleCard("fvv", "fixed-vs-variable", title || "Fixed vs. variable spending", fsum, splitBarHtml(f) +
       '<div class="fvv-legend">' +
         '<div><span class="swatch" style="background:' + FIXED_COLOR + '"></span><span class="lk">Fixed bills</span><span class="lv tabular">' + esc(money(f.fixed)) + (pctF != null ? ' <em>' + pctF + "%</em>" : "") + "</span></div>" +
         '<div><span class="swatch" style="background:#FF2D55"></span><span class="lk">Variable</span><span class="lv tabular">' + esc(money(f.variable)) + (pctF != null ? ' <em>' + (100 - pctF) + "%</em>" : "") + "</span></div>" +
         '<div><span class="swatch" style="background:' + SUBS_COLOR + '"></span><span class="lk">Subscriptions</span><span class="lv tabular">' + esc(money(f.subs)) + "</span></div>" +
-      "</div></div>";
+      "</div></div>");
   }
   function fixedFreqLabel(f) { return f === "yearly" ? "Annually" : freqLabel(f); }
+
+  /* Collapsible cards: native <details>, state remembered in localStorage, height animated. */
+  const collapseAnim = {};
+  function collapseStored(key) { try { return localStorage.getItem("spare-collapse-" + key); } catch (e) { return null; } }
+  function saveCollapse(key, open) { try { localStorage.setItem("spare-collapse-" + key, open ? "1" : "0"); } catch (e) {} }
+  function collapsibleCard(key, id, title, summary, bodyHtml) {
+    const stored = collapseStored(key);
+    const open = stored == null || stored === "1";
+    return '<details class="card collapsible" id="' + id + '" data-collapse="' + key + '"' + (open ? " open" : "") + ">" +
+      '<summary aria-expanded="' + (open ? "true" : "false") + '"><h3 class="card-title">' + esc(title) + '</h3><span class="dt-sum">' + esc(summary || "") + "</span>" +
+      '<svg class="dt-chev" width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 1l6 6-6 6"/></svg></summary>' +
+      '<div class="dt-body">' + bodyHtml + "</div></details>";
+  }
+  function breakdownSummary(rows) {
+    if (!rows.length) return "No spending yet";
+    const top = rows.slice().sort(function (a, b) { return b.value - a.value; })[0];
+    return top.name + " · " + rows.length + (rows.length === 1 ? " category" : " categories");
+  }
+  function toggleCollapse(det) {
+    const key = det.getAttribute("data-collapse");
+    const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const opening = !det.open;
+    const sum = det.querySelector("summary");
+    const a = collapseAnim[key];
+    if (a) { a.cancel(); collapseAnim[key] = null; }
+    sum.setAttribute("aria-expanded", opening ? "true" : "false");
+    saveCollapse(key, opening);
+    if (reduce || !det.animate) { det.open = opening; return; }
+    const body = det.querySelector(".dt-body");
+    const from = det.open ? det.offsetHeight : sum.offsetHeight + 32;
+    if (opening) det.open = true;
+    const to = opening ? det.offsetHeight : sum.offsetHeight + 32;
+    det.style.overflow = "hidden";
+    body.style.opacity = opening ? "0" : "1";
+    const anim = det.animate({ height: [from + "px", to + "px"] }, { duration: 280, easing: "cubic-bezier(.2,.8,.2,1)" });
+    body.animate({ opacity: opening ? [0, 1] : [1, 0] }, { duration: 220, easing: "ease" });
+    collapseAnim[key] = anim;
+    const finish = function () { if (collapseAnim[key] === anim) { if (!opening) det.open = false; det.style.overflow = ""; body.style.opacity = ""; collapseAnim[key] = null; } };
+    anim.onfinish = finish; anim.oncancel = finish;
+  }
 
   function fixedRowHtml(it) {
     const next = L.nextFixedDue(it, new Date());
@@ -3934,10 +3994,10 @@ html { background: var(--bg); }
     if (overview) {
       body += fixedVsVariableCardHtml(fig, "Fixed vs. variable spending");
       if (isYear) body += yearBarsCard(year, fig.perMonth, "Monthly totals", "Tap a bar to open that month.");
-      body += '<div class="card" style="margin-bottom:16px" id="exp-breakdown"><h3 class="card-title">Where it goes</h3>' + breakdownHtml(rows, "No spending recorded in this period.") + "</div>";
+      body += collapsibleCard("where", "exp-breakdown", "Where it goes", breakdownSummary(rows), breakdownHtml(rows, "No spending recorded in this period."));
     } else {
       if (isYear) body += yearBarsCard(year, fig.variablePerMonth, "Monthly variable spending", "Tap a bar to open that month.");
-      body += '<div class="card" style="margin-bottom:16px" id="exp-breakdown"><h3 class="card-title">By category</h3>' + breakdownHtml(rows, "No expenses in this period yet.") + "</div>";
+      body += collapsibleCard("bycat", "exp-breakdown", "By category", breakdownSummary(rows), breakdownHtml(rows, "No expenses in this period yet."));
       body += actions;
       if (!isYear) body += list.length ? expenseRowsHtml(list) : '<div class="empty"><h3>No expenses this month</h3><p>Scan a receipt or add one by hand. Use the arrows to look at other months.</p></div>';
     }
@@ -5466,6 +5526,12 @@ html { background: var(--bg); }
     persist();
     render();
   });
+  document.getElementById("content").addEventListener("click", function (e) {
+    const sum = e.target.closest("details.collapsible > summary");
+    if (!sum) return;
+    e.preventDefault();
+    toggleCollapse(sum.parentNode);
+  }, true);
   document.getElementById("content").addEventListener("click", function (e) {
     const openTab = e.target.closest("[data-open-tab]");
     if (openTab) {
