@@ -301,7 +301,7 @@ img { max-width: 100%; }
 .hero .big.positive { color: var(--green); }
 .stats {
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-columns: 1fr 1fr;
   gap: 8px;
   margin-bottom: 14px;
 }
@@ -946,6 +946,147 @@ select.field { appearance: none; background-image: none; }
   max-width: 80%; text-align: center;
 }
 .app-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* ===== Liquid Glass polish (iOS 26/27 style) ===== */
+:root {
+  --glass: rgba(255,255,255,0.62);
+  --glass-strong: rgba(255,255,255,0.78);
+  --glass-border: rgba(255,255,255,0.7);
+  --glass-edge: rgba(60,60,67,0.10);
+  --glass-shadow: 0 1px 1px rgba(0,0,0,.03), 0 10px 30px rgba(20,60,30,.10);
+  --ambient:
+    radial-gradient(120% 60% at 100% -5%, rgba(52,199,89,.30), transparent 60%),
+    radial-gradient(90% 55% at -10% 30%, rgba(0,122,255,.16), transparent 65%),
+    radial-gradient(100% 60% at 70% 105%, rgba(175,82,222,.16), transparent 60%);
+  --brand: #34C759;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --glass: rgba(60,60,67,0.42);
+    --glass-strong: rgba(58,58,62,0.62);
+    --glass-border: rgba(255,255,255,0.16);
+    --glass-edge: rgba(255,255,255,0.06);
+    --glass-shadow: 0 1px 1px rgba(0,0,0,.4), 0 14px 36px rgba(0,0,0,.45);
+    --ambient:
+      radial-gradient(120% 60% at 100% -5%, rgba(52,199,89,.34), transparent 60%),
+      radial-gradient(90% 55% at -10% 32%, rgba(10,132,255,.22), transparent 65%),
+      radial-gradient(100% 60% at 70% 105%, rgba(191,90,242,.22), transparent 60%);
+  }
+}
+html { background: var(--bg); }
+#app { background: var(--ambient), var(--bg); box-shadow: none; }
+.status-bar, .nav { background: transparent; }
+.nav h1 { font-size: 34px; letter-spacing: -0.9px; font-weight: 800; }
+.card, .group, .total-chip, .plan-card, .bonus-card, .action-card, .empty {
+  background: var(--glass);
+  -webkit-backdrop-filter: saturate(180%) blur(24px);
+  backdrop-filter: saturate(180%) blur(24px);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow), inset 0 1px 0 rgba(255,255,255,.35);
+}
+.group { border-radius: 22px; }
+.row + .row::before { background: var(--glass-edge); }
+.icon-btn, .pill-btn, .month-picker button { background: var(--glass-strong); border: 1px solid var(--glass-border); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+.seg { background: var(--glass); border: 1px solid var(--glass-border); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border-radius: 12px; }
+.seg button.on { background: var(--glass-strong); box-shadow: 0 1px 4px rgba(0,0,0,.14), inset 0 1px 0 rgba(255,255,255,.4); }
+.primary { background: linear-gradient(180deg, #3bd160, #2ab24e); box-shadow: 0 6px 16px rgba(52,199,89,.35), inset 0 1px 0 rgba(255,255,255,.35); }
+
+/* Floating glass tab bar */
+.tabbar {
+  left: 14px; right: 14px; bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  height: 64px; padding: 6px; gap: 2px;
+  border-radius: 32px;
+  background: var(--glass-strong);
+  -webkit-backdrop-filter: saturate(190%) blur(28px);
+  backdrop-filter: saturate(190%) blur(28px);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow), inset 0 1px 0 rgba(255,255,255,.4);
+}
+.tabbar button { border-radius: 26px; justify-content: center; gap: 2px; font-size: 10px; }
+.tabbar button.active { color: var(--brand); background: rgba(52,199,89,.16); }
+.tabbar button svg { width: 24px; height: 24px; }
+.content { padding-bottom: calc(64px + 36px + env(safe-area-inset-bottom, 0px)); }
+
+/* ===== Profile picker ===== */
+.profile-gate { background: var(--ambient), var(--bg); }
+.pg-body { padding: calc(10px + env(safe-area-inset-top, 0px)) 20px calc(24px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; }
+.pg-hero { text-align: center; margin: 22px 0 22px; }
+.pg-logo {
+  width: 76px; height: 76px; margin: 0 auto 14px; border-radius: 22px;
+  background: linear-gradient(160deg, #46d96b, #1f9f45);
+  display: grid; place-items: center;
+  box-shadow: 0 12px 28px rgba(52,199,89,.38), inset 0 1px 0 rgba(255,255,255,.5);
+}
+.pg-wordmark { margin: 0; font-size: 44px; line-height: 1.02; font-weight: 800; letter-spacing: -1.4px; }
+.pg-tagline { margin: 6px 0 0; font-size: 16px; color: var(--text-secondary); font-weight: 500; }
+.pg-title { font-size: 30px; font-weight: 800; letter-spacing: -0.8px; margin: 10px 0 6px; }
+.pg-label { font-size: 13px; font-weight: 600; letter-spacing: .4px; text-transform: uppercase; color: var(--text-secondary); text-align: left; margin: 6px 6px 8px; }
+.pg-sub { text-align: center; }
+.pg-panel {
+  background: var(--glass); border: 1px solid var(--glass-border); border-radius: 28px; padding: 22px 12px 14px;
+  -webkit-backdrop-filter: saturate(180%) blur(26px); backdrop-filter: saturate(180%) blur(26px);
+  box-shadow: var(--glass-shadow), inset 0 1px 0 rgba(255,255,255,.4); margin-bottom: 20px;
+}
+.pg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 20px 8px; margin: 0 0 8px; justify-items: center; }
+.pg-card { width: 100%; max-width: 104px; transition: transform .15s ease; }
+.pg-card:active { transform: scale(.95); }
+.pg-card .face {
+  width: 72px; height: 72px; border-radius: 50%; margin: 0 auto 8px; font-size: 34px;
+  border: 1px solid rgba(255,255,255,.55);
+  box-shadow: 0 8px 18px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.55), inset 0 -8px 14px rgba(0,0,0,.10);
+  background-image: linear-gradient(155deg, rgba(255,255,255,.38), rgba(255,255,255,0) 55%);
+}
+.pg-card .face .lockdot { position: absolute; right: -2px; bottom: -2px; width: 24px; height: 24px; border-radius: 12px; background: var(--glass-strong); font-size: 12px; display: grid; place-items: center; border: 1px solid var(--glass-border); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.pg-card .pname { font-size: 14px; font-weight: 600; }
+.pg-add-capsule {
+  display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%;
+  margin-top: 14px; height: 46px; border-radius: 23px;
+  background: rgba(52,199,89,.16); color: var(--brand); font-weight: 700; font-size: 16px;
+  border: 1px solid rgba(52,199,89,.35);
+}
+.pg-add-capsule:active { opacity: .7; }
+.pg-list.group { margin-bottom: 14px; }
+.pg-list .glyph { border-radius: 9px; }
+.pg-foot { text-align: center; color: var(--text-tertiary); font-size: 12px; margin: auto 0 0; padding-top: 14px; }
+.pg-close { align-self: flex-end; height: 34px; padding: 0 16px; border-radius: 17px; background: var(--glass-strong); border: 1px solid var(--glass-border); color: var(--blue); font-weight: 600; font-size: 15px; }
+.lock-badge { background: rgba(255,159,10,.22); color: #FF9F0A; }
+.pin-pad button { background: var(--glass); border: 1px solid var(--glass-border); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+
+/* ===== Expenses period view ===== */
+.exp-seg { margin-bottom: 12px; }
+.period-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 14px; }
+.period-nav .plabel { flex: 1; text-align: center; font-size: 17px; font-weight: 700; letter-spacing: -0.3px; }
+.period-nav button { width: 34px; height: 34px; border-radius: 17px; background: var(--glass-strong); border: 1px solid var(--glass-border); color: var(--blue); display: grid; place-items: center; flex-shrink: 0; }
+.exp-total { padding: 18px 18px 16px; margin-bottom: 16px; }
+.exp-total .k { font-size: 13px; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; letter-spacing: .4px; }
+.exp-total .v { font-size: 38px; font-weight: 800; letter-spacing: -1.2px; margin: 4px 0 2px; }
+.exp-total .s { font-size: 13px; color: var(--text-secondary); }
+.cat-row { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; padding: 8px 0; }
+.cat-row .n { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 500; }
+.cat-row .a { font-size: 15px; font-weight: 600; text-align: right; }
+.cat-row .bar { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: var(--fill-subtle); overflow: hidden; }
+.cat-row .bar i { display: block; height: 100%; border-radius: 3px; }
+.cat-row .pct { color: var(--text-secondary); font-weight: 500; font-size: 12px; margin-left: 4px; }
+.bars { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; align-items: end; height: 150px; padding-top: 6px; }
+.bars button { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 6px; min-width: 0; }
+.bars button .col { width: 100%; max-width: 20px; border-radius: 6px 6px 3px 3px; background: linear-gradient(180deg, #46d96b, #28a84b); min-height: 3px; box-shadow: inset 0 1px 0 rgba(255,255,255,.4); }
+.bars button.zero .col { background: var(--fill); box-shadow: none; }
+.bars button.cur .col { background: linear-gradient(180deg, #5ac8fa, #0a84ff); }
+.bars button .m { font-size: 10px; color: var(--text-secondary); font-weight: 600; }
+.bars button.cur .m { color: var(--blue); }
+.bars-note { font-size: 12px; color: var(--text-secondary); margin: 10px 2px 0; }
+.card-title { font-size: 13px; font-weight: 600; letter-spacing: .4px; text-transform: uppercase; color: var(--text-secondary); margin: 0 0 6px; }
+
+/* ===== Fixed vs variable ===== */
+.splitbar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--fill-subtle); margin: 4px 0 12px; }
+.splitbar span { display: block; height: 100%; }
+.fvv-legend > div { display: flex; align-items: center; gap: 8px; padding: 5px 0; font-size: 15px; }
+.fvv-legend .lk { flex: 1; font-weight: 500; }
+.fvv-legend .lv { font-weight: 700; }
+.fvv-legend em { font-style: normal; color: var(--text-secondary); font-weight: 600; font-size: 12px; margin-left: 4px; }
+.row .sub.note { font-style: italic; opacity: .85; }
+.preset { background: var(--glass); border: 1px solid var(--glass-border); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); box-shadow: var(--glass-shadow); }
   </style>
 </head>
 <body>
@@ -1876,6 +2017,7 @@ select.field { appearance: none; background-image: none; }
       subscriptions: [],
       income: [],
       expenses: [],
+      fixedExpenses: [],
       grocery: defaultGroceryList(),
       selectedMonth: yearMonthOf(new Date()),
       followedStores: [],
@@ -1893,6 +2035,7 @@ select.field { appearance: none; background-image: none; }
     d.subscriptions = Array.isArray(data.subscriptions) ? data.subscriptions : [];
     d.income = (Array.isArray(data.income) ? data.income : []).map(function (e) { return migrateIncomeEntry(e, today); });
     d.expenses = Array.isArray(data.expenses) ? data.expenses : [];
+    d.fixedExpenses = Array.isArray(data.fixedExpenses) ? data.fixedExpenses : [];
     d.grocery = data.grocery && typeof data.grocery === "object"
       ? { cycle: data.grocery.cycle === "bi-weekly" ? "bi-weekly" : "weekly", nextDate: data.grocery.nextDate || toISODate(new Date()), items: Array.isArray(data.grocery.items) ? data.grocery.items : [] }
       : defaultGroceryList();
@@ -1972,6 +2115,7 @@ select.field { appearance: none; background-image: none; }
     const exp = (data.expenses || []).reduce(function (s, e) {
       return s + (String(e.date).slice(0, 7) === prefix ? (Number(e.amount) || 0) : 0);
     }, 0);
+    const fixed = fixedMonthTotal(data.fixedExpenses || [], year, month);
     const hidden = !!(data.hideAmounts || data.hideOnOpen);
     return {
       id: profile.id,
@@ -1979,8 +2123,8 @@ select.field { appearance: none; background-image: none; }
       currency: profile.currency || "CAD",
       locale: profile.locale || "en-CA",
       income: inc.combined,
-      spending: subs + exp,
-      leftover: inc.combined - (subs + exp),
+      spending: subs + exp + fixed,
+      leftover: inc.combined - (subs + exp + fixed),
       hidden: hidden
     };
   }
@@ -2072,6 +2216,9 @@ select.field { appearance: none; background-image: none; }
     (d.income || []).forEach(function (i) {
       lines.push(["Income", i.name, i.amount, i.frequency, i.nextPayment, i.type || ""].map(csvEscape).join(","));
     });
+    (d.fixedExpenses || []).forEach(function (f) {
+      lines.push(["Fixed expense", f.name, f.amount, f.frequency, f.nextDue, f.category || ""].map(csvEscape).join(","));
+    });
     (d.expenses || []).forEach(function (e) {
       lines.push(["Expense", e.merchant, e.amount, e.category, e.date, e.source || ""].map(csvEscape).join(","));
     });
@@ -2079,6 +2226,182 @@ select.field { appearance: none; background-image: none; }
       lines.push(["Grocery", g.name, g.estimatedPrice, g.quantity, g.aisle || "", g.unplanned ? "unplanned" : ""].map(csvEscape).join(","));
     });
     return lines.join("\n");
+  }
+
+  /* ---- Fixed expenses (recurring household bills) ---- */
+  const FIXED_FREQUENCIES = ["weekly", "bi-weekly", "semi-monthly", "monthly", "quarterly", "yearly"];
+  const FIXED_GROUPS = ["Housing", "Utilities", "Insurance", "Transport", "Family", "Debt", "Health", "Communication", "Taxes", "Other"];
+  const FIXED_GROUP_COLORS = { Housing: "#FF9500", Utilities: "#30B0C7", Insurance: "#5856D6", Transport: "#007AFF", Family: "#FF2D55", Debt: "#8E8E93", Health: "#34C759", Communication: "#AF52DE", Taxes: "#A2845E", Other: "#636366" };
+
+  // Per-country vocabulary. Missing keys fall back to the generic wording. No amounts are ever pre-filled.
+  const FIXED_GENERIC = {
+    rent: "Rent or mortgage", ptax: "Property tax", assoc: "Building or association fees", hins: "Home insurance",
+    tins: "Renter's insurance", elec: "Electricity", gas: "Gas / heating", water: "Water and waste", net: "Internet",
+    phone: "Mobile phone", health: null, extras: []
+  };
+  const FIXED_COUNTRY = {
+    CA: { rent: "Mortgage or rent", ptax: "Property tax", assoc: "Condo / strata fees", hins: "Home insurance", tins: "Tenant insurance", elec: "Electricity", gas: "Natural gas", water: "Water / sewer / waste", net: "Internet", phone: "Phone", health: null, extras: [] },
+    US: { rent: "Mortgage or rent", ptax: "Property tax", assoc: "HOA fees", hins: "Homeowners insurance", tins: "Renters insurance", elec: "Electricity", gas: "Natural gas", water: "Water / sewer / trash", net: "Internet", phone: "Mobile phone", health: "Health insurance premium", extras: [["Student loan payment", "Debt", "monthly"]] },
+    GB: { rent: "Mortgage or rent", ptax: "Council tax", assoc: "Service charge / ground rent", hins: "Buildings and contents insurance", tins: "Contents insurance", elec: "Electricity", gas: "Gas", water: "Water and sewerage", net: "Broadband", phone: "Mobile phone", health: null, extras: [["TV licence", "Taxes", "yearly"], ["Student loan repayment", "Debt", "monthly"]] },
+    IE: { rent: "Mortgage or rent", ptax: "Local property tax", assoc: "Management company fees", hins: "Home insurance", tins: "Contents insurance", elec: "Electricity", gas: "Gas", water: "Waste collection", net: "Broadband", phone: "Mobile phone", health: "Health insurance", extras: [] },
+    PH: { rent: "Rent or amortization", ptax: "Real property tax (amilyar)", assoc: "Association dues", hins: "Home insurance", tins: "Renter's insurance", elec: "Electricity (Meralco or local utility)", gas: "LPG / cooking gas", water: "Water", net: "Internet", phone: "Mobile plan or load", health: "HMO / health insurance", extras: [["SSS, PhilHealth or Pag-IBIG contribution", "Taxes", "monthly"], ["Tuition or school fees", "Family", "monthly"], ["Remittance to family", "Family", "monthly"]] },
+    AU: { rent: "Mortgage or rent", ptax: "Council rates", assoc: "Strata / body corporate fees", hins: "Home and contents insurance", tins: "Contents insurance", elec: "Electricity", gas: "Gas", water: "Water rates", net: "Internet (NBN)", phone: "Mobile phone", health: "Private health insurance", extras: [["HECS-HELP repayment", "Debt", "monthly"]] },
+    NZ: { rent: "Mortgage or rent", ptax: "Council rates", assoc: "Body corporate levies", hins: "House insurance", tins: "Contents insurance", elec: "Electricity", gas: "Gas", water: "Water rates", net: "Broadband", phone: "Mobile phone", health: "Health insurance", extras: [] },
+    MX: { rent: "Renta o hipoteca", ptax: "Predial (property tax)", assoc: "Cuota de mantenimiento", hins: "Home insurance", tins: "Renter's insurance", elec: "Electricity (CFE)", gas: "Gas LP / natural", water: "Water", net: "Internet", phone: "Mobile phone", health: "Seguro de gastos médicos", extras: [] },
+    DE: { rent: "Miete oder Kredit", ptax: "Grundsteuer", assoc: "Hausgeld / Nebenkosten", hins: "Wohngebäudeversicherung", tins: "Hausratversicherung", elec: "Strom", gas: "Gas / Heizung", water: "Wasser und Abfall", net: "Internet", phone: "Mobilfunk", health: "Krankenversicherung", extras: [["Rundfunkbeitrag", "Taxes", "quarterly"]] },
+    FR: { rent: "Loyer ou prêt immobilier", ptax: "Taxe foncière", assoc: "Charges de copropriété", hins: "Assurance habitation", tins: "Assurance locataire", elec: "Électricité", gas: "Gaz", water: "Eau et déchets", net: "Internet", phone: "Mobile", health: "Mutuelle santé", extras: [["Taxe d'habitation / redevance", "Taxes", "yearly"]] },
+    ES: { rent: "Alquiler o hipoteca", ptax: "IBI (property tax)", assoc: "Comunidad de propietarios", hins: "Seguro de hogar", tins: "Seguro de inquilino", elec: "Electricidad", gas: "Gas", water: "Agua y basuras", net: "Internet", phone: "Móvil", health: "Seguro de salud privado", extras: [] },
+    IT: { rent: "Affitto o mutuo", ptax: "IMU", assoc: "Spese condominiali", hins: "Assicurazione casa", tins: "Assicurazione inquilino", elec: "Elettricità", gas: "Gas", water: "Acqua", net: "Internet", phone: "Cellulare", health: null, extras: [["TARI (rifiuti)", "Taxes", "yearly"]] },
+    NL: { rent: "Huur of hypotheek", ptax: "Gemeentelijke belastingen (OZB)", assoc: "Servicekosten / VvE", hins: "Opstalverzekering", tins: "Inboedelverzekering", elec: "Elektriciteit", gas: "Gas", water: "Water en waterschapsbelasting", net: "Internet", phone: "Mobiel", health: "Zorgverzekering", extras: [] },
+    PT: { rent: "Renda ou crédito habitação", ptax: "IMI", assoc: "Condomínio", hins: "Seguro multirriscos", tins: "Seguro de recheio", elec: "Eletricidade", gas: "Gás", water: "Água e resíduos", net: "Internet", phone: "Telemóvel", health: "Seguro de saúde", extras: [] },
+    BE: { rent: "Huur of hypotheek", ptax: "Onroerende voorheffing", assoc: "Syndic / gemeenschappelijke kosten", hins: "Brandverzekering", tins: "Huurdersverzekering", elec: "Elektriciteit", gas: "Gas", water: "Water", net: "Internet", phone: "Mobiel", health: "Ziekenfonds", extras: [] },
+    AT: { rent: "Miete oder Kredit", ptax: "Grundsteuer", assoc: "Betriebskosten", hins: "Haushaltsversicherung", tins: "Haushaltsversicherung", elec: "Strom", gas: "Gas / Heizung", water: "Wasser und Abfall", net: "Internet", phone: "Mobilfunk", health: null, extras: [] },
+    CH: { rent: "Miete oder Hypothek", ptax: "Liegenschaftssteuer", assoc: "Nebenkosten / Stockwerkeigentum", hins: "Gebäudeversicherung", tins: "Hausratversicherung", elec: "Strom", gas: "Gas / Heizung", water: "Wasser und Abfall", net: "Internet", phone: "Mobilfunk", health: "Krankenkasse (Grundversicherung)", extras: [["Serafe (Radio/TV)", "Taxes", "yearly"]] },
+    JP: { rent: "家賃 (Rent) or mortgage", ptax: "Fixed asset tax", assoc: "Management and repair fees", hins: "Fire insurance", tins: "Renter's insurance", elec: "Electricity", gas: "Gas", water: "Water", net: "Internet", phone: "Mobile phone", health: "National health insurance", extras: [["NHK reception fee", "Taxes", "monthly"], ["National pension", "Taxes", "monthly"]] },
+    KR: { rent: "Rent (월세 / 전세 loan) or mortgage", ptax: "Property tax", assoc: "Maintenance fee (관리비)", hins: "Home insurance", tins: "Renter's insurance", elec: "Electricity", gas: "Gas", water: "Water", net: "Internet", phone: "Mobile phone", health: "National health insurance", extras: [] },
+    CN: { rent: "Rent or mortgage", ptax: null, assoc: "Property management fee", hins: "Home insurance", tins: "Renter's insurance", elec: "Electricity", gas: "Gas / heating", water: "Water", net: "Broadband", phone: "Mobile phone", health: "Medical insurance", extras: [] },
+    SG: { rent: "Rent or home loan (HDB / mortgage)", ptax: "Property tax", assoc: "Maintenance / MCST fees", hins: "Home fire insurance", tins: "Contents insurance", elec: "Electricity", gas: "Gas", water: "Water", net: "Fibre broadband", phone: "Mobile plan", health: "MediShield / health insurance", extras: [] },
+    MY: { rent: "Rent or housing loan", ptax: "Assessment and quit rent", assoc: "Maintenance and sinking fund", hins: "Home insurance", tins: "Contents insurance", elec: "Electricity (TNB)", gas: "Gas", water: "Water", net: "Internet", phone: "Mobile plan", health: "Medical card / insurance", extras: [] },
+    ID: { rent: "Rent or KPR (mortgage)", ptax: "PBB (property tax)", assoc: "IPL / service charge", hins: "Home insurance", tins: "Renter's insurance", elec: "Electricity (PLN)", gas: "LPG", water: "Water (PDAM)", net: "Internet", phone: "Mobile plan", health: "BPJS Kesehatan / insurance", extras: [] },
+    TH: { rent: "Rent or home loan", ptax: "Land and building tax", assoc: "Common area fee", hins: "Home insurance", tins: "Renter's insurance", elec: "Electricity", gas: "LPG", water: "Water", net: "Internet", phone: "Mobile plan", health: "Health insurance", extras: [] },
+    VN: { rent: "Rent or home loan", ptax: null, assoc: "Building management fee", hins: "Home insurance", tins: "Renter's insurance", elec: "Electricity", gas: "Gas", water: "Water", net: "Internet", phone: "Mobile plan", health: "Health insurance", extras: [] },
+    IN: { rent: "Rent or home loan EMI", ptax: "Property tax", assoc: "Society maintenance", hins: "Home insurance", tins: "Contents insurance", elec: "Electricity", gas: "LPG / piped gas", water: "Water", net: "Broadband", phone: "Mobile recharge", health: "Health insurance premium", extras: [["School fees", "Family", "quarterly"]] },
+    BR: { rent: "Aluguel ou financiamento", ptax: "IPTU", assoc: "Condomínio", hins: "Seguro residencial", tins: "Seguro residencial", elec: "Electricity", gas: "Gas", water: "Water and sewage", net: "Internet", phone: "Mobile plan", health: "Plano de saúde", extras: [] },
+    ZA: { rent: "Rent or bond (mortgage)", ptax: "Rates and taxes", assoc: "Levies (body corporate / HOA)", hins: "Home insurance", tins: "Contents insurance", elec: "Electricity (prepaid or Eskom)", gas: "Gas", water: "Water and refuse", net: "Fibre / internet", phone: "Mobile contract", health: "Medical aid", extras: [] },
+    NG: { rent: "Rent", ptax: "Land use charge", assoc: "Estate / service charge", hins: "Home insurance", tins: "Renter's insurance", elec: "Electricity (disco / prepaid)", gas: "Cooking gas", water: "Water", net: "Internet / data", phone: "Phone airtime", health: "HMO / health insurance", extras: [] },
+    KE: { rent: "Rent or mortgage", ptax: "Land rates", assoc: "Service charge", hins: "Home insurance", tins: "Renter's insurance", elec: "Electricity (KPLC)", gas: "Cooking gas", water: "Water", net: "Internet", phone: "Phone airtime / data", health: "SHA / health insurance", extras: [] },
+    AE: { rent: "Rent or mortgage", ptax: null, assoc: "Service charges", hins: "Home insurance", tins: "Contents insurance", elec: "Electricity and water (DEWA / local)", gas: "Cooling / gas", water: "Water", net: "Internet", phone: "Mobile plan", health: "Health insurance", extras: [["Housing fee (Ejari / municipality)", "Housing", "yearly"]] },
+    TR: { rent: "Rent or mortgage", ptax: "Emlak vergisi", assoc: "Aidat (building dues)", hins: "DASK / home insurance", tins: "Contents insurance", elec: "Electricity", gas: "Natural gas", water: "Water", net: "Internet", phone: "Mobile plan", health: null, extras: [] }
+  };
+
+  function fixedPresetsForCountry(code) {
+    const c = Object.assign({}, FIXED_GENERIC, FIXED_COUNTRY[code] || {});
+    const out = [];
+    function add(id, name, group, frequency, hint, optional) {
+      if (!name || out.some(function (o) { return o.name === name; })) return;
+      out.push({ id: id, name: name, group: group, frequency: frequency, hint: hint || "", optional: !!optional });
+    }
+    add("rent", c.rent, "Housing", "monthly", "Enter your own amount. Nothing is pre-filled.");
+    add("ptax", c.ptax, "Taxes", "monthly", "Paid in monthly or annual installments. Choose how often you pay.");
+    add("assoc", c.assoc, "Housing", "monthly", "If applicable.", true);
+    add("hins", c.hins, "Insurance", "monthly", "Monthly or annual premium.");
+    add("tins", c.tins, "Insurance", "monthly", "If you rent.", true);
+    add("elec", c.elec, "Utilities", "monthly");
+    add("gas", c.gas, "Utilities", "monthly");
+    add("water", c.water, "Utilities", "monthly");
+    add("net", c.net, "Communication", "monthly");
+    add("phone", c.phone, "Communication", "monthly");
+    add("car", code === "PH" || code === "IN" || code === "ID" ? "Vehicle loan or lease" : "Car loan or lease", "Transport", "monthly");
+    add("carins", "Car insurance", "Insurance", "monthly");
+    add("transit", "Transit pass", "Transport", "monthly");
+    add("child", "Childcare / daycare", "Family", "monthly");
+    add("health", c.health, "Health", "monthly");
+    add("life", "Life insurance", "Insurance", "monthly");
+    add("loan", "Loan or line of credit payment", "Debt", "monthly");
+    (c.extras || []).forEach(function (x, i) { add("x" + i, x[0], x[1], x[2]); });
+    add("custom", "Custom bill", "Other", "monthly", "Anything else that repeats.");
+    return out;
+  }
+
+  function fixedMonthlyEquivalent(item) {
+    const a = Number(item && item.amount) || 0;
+    const f = item && item.frequency;
+    if (f === "weekly") return a * 52 / 12;
+    if (f === "bi-weekly") return a * 26 / 12;
+    if (f === "semi-monthly") return a * 2;
+    if (f === "quarterly") return a / 3;
+    if (f === "yearly") return a / 12;
+    return a;
+  }
+
+  // Dates (ISO) on which a fixed bill falls in a given month. Pattern is projected from nextDue in both
+  // directions, limited to [since, endDate].
+  function fixedDatesInMonth(item, year, month) {
+    const anchorStr = item && (item.nextDue || item.firstDue);
+    if (!anchorStr) return [];
+    const anchor = startOfDay(parseISODate(anchorStr));
+    if (isNaN(anchor.getTime())) return [];
+    const freq = item.frequency || "monthly";
+    const start = startOfDay(new Date(year, month, 1));
+    const end = startOfDay(new Date(year, month + 1, 0));
+    const last = end.getDate();
+    const since = item.since ? startOfDay(parseISODate(item.since)) : null;
+    const until = item.endDate ? startOfDay(parseISODate(item.endDate)) : null;
+    const out = [];
+    function push(d) {
+      const x = startOfDay(d);
+      if (x < start || x > end) return;
+      if (since && !isNaN(since.getTime()) && x < since) return;
+      if (until && !isNaN(until.getTime()) && x > until) return;
+      out.push(toISODate(x));
+    }
+    if (freq === "weekly" || freq === "bi-weekly") {
+      const step = freq === "weekly" ? 7 : 14;
+      const diff = Math.round((start - anchor) / 86400000);
+      const n = Math.ceil(diff / step);
+      const d = new Date(anchor);
+      d.setDate(d.getDate() + n * step);
+      while (startOfDay(d) <= end) { push(d); d.setDate(d.getDate() + step); }
+    } else if (freq === "semi-monthly") {
+      const pair = semiMonthlyDays(anchor.getDate(), last);
+      push(new Date(year, month, pair[0]));
+      if (pair[1] !== pair[0]) push(new Date(year, month, pair[1]));
+    } else {
+      const diffM = (year * 12 + month) - (anchor.getFullYear() * 12 + anchor.getMonth());
+      const every = freq === "quarterly" ? 3 : freq === "yearly" ? 12 : 1;
+      if (((diffM % every) + every) % every === 0) push(new Date(year, month, Math.min(anchor.getDate(), last)));
+    }
+    return out;
+  }
+
+  function fixedMonthTotal(items, year, month) {
+    return (items || []).reduce(function (sum, it) {
+      return sum + fixedDatesInMonth(it, year, month).length * (Number(it.amount) || 0);
+    }, 0);
+  }
+
+  function fixedYearMonthly(items, year) {
+    const out = [];
+    for (var m = 0; m < 12; m++) out.push(fixedMonthTotal(items, year, m));
+    return out;
+  }
+
+  function fixedByGroupInMonth(items, year, month) {
+    const map = {};
+    (items || []).forEach(function (it) {
+      const n = fixedDatesInMonth(it, year, month).length;
+      if (!n) return;
+      const g = it.category || "Other";
+      map[g] = (map[g] || 0) + n * (Number(it.amount) || 0);
+    });
+    return map;
+  }
+
+  // Next due date on/after `today` (ISO) or null if ended. Looks up to 5 years ahead.
+  function nextFixedDue(item, today) {
+    const now = startOfDay(today || new Date());
+    for (var i = 0; i < 61; i++) {
+      const d = new Date(now.getFullYear(), now.getMonth() + i, 1);
+      const dates = fixedDatesInMonth(item, d.getFullYear(), d.getMonth());
+      for (var j = 0; j < dates.length; j++) {
+        if (startOfDay(parseISODate(dates[j])) >= now) return dates[j];
+      }
+    }
+    return null;
+  }
+
+  function upcomingFixedDue(items, today, limit) {
+    const rows = [];
+    (items || []).forEach(function (it) {
+      const d = nextFixedDue(it, today);
+      if (d) rows.push({ id: it.id, name: it.name, amount: Number(it.amount) || 0, date: d, item: it });
+    });
+    rows.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+    return limit ? rows.slice(0, limit) : rows;
+  }
+
+  function fixedMonthlyTotal(items) {
+    return (items || []).reduce(function (s, it) { return s + fixedMonthlyEquivalent(it); }, 0);
   }
 
   const api = {
@@ -2157,7 +2480,19 @@ select.field { appearance: none; background-image: none; }
     upcomingSaleEvents: upcomingSaleEvents,
     blackFriday: blackFriday,
     typicalPrimeDay: typicalPrimeDay,
-    firstMondayOfAugust: firstMondayOfAugust
+    firstMondayOfAugust: firstMondayOfAugust,
+    FIXED_FREQUENCIES: FIXED_FREQUENCIES,
+    FIXED_GROUPS: FIXED_GROUPS,
+    FIXED_GROUP_COLORS: FIXED_GROUP_COLORS,
+    fixedPresetsForCountry: fixedPresetsForCountry,
+    fixedMonthlyEquivalent: fixedMonthlyEquivalent,
+    fixedMonthlyTotal: fixedMonthlyTotal,
+    fixedDatesInMonth: fixedDatesInMonth,
+    fixedMonthTotal: fixedMonthTotal,
+    fixedYearMonthly: fixedYearMonthly,
+    fixedByGroupInMonth: fixedByGroupInMonth,
+    nextFixedDue: nextFixedDue,
+    upcomingFixedDue: upcomingFixedDue
   };
 
   root.BudgetLogic = api;
@@ -2184,6 +2519,7 @@ select.field { appearance: none; background-image: none; }
     subscriptions: [],
     income: [],
     expenses: [],
+    fixedExpenses: [],
     grocery: L.defaultGroceryList(),
     selectedMonth: L.yearMonthOf(new Date()),
     followedStores: [],
@@ -2238,6 +2574,7 @@ select.field { appearance: none; background-image: none; }
       subscriptions: state.subscriptions,
       income: state.income,
       expenses: state.expenses,
+      fixedExpenses: state.fixedExpenses,
       grocery: state.grocery,
       selectedMonth: state.selectedMonth,
       followedStores: state.followedStores,
@@ -2266,6 +2603,7 @@ select.field { appearance: none; background-image: none; }
     state.subscriptions = d.subscriptions;
     state.income = d.income;
     state.expenses = d.expenses;
+    state.fixedExpenses = d.fixedExpenses || [];
     state.grocery = d.grocery;
     state.selectedMonth = d.selectedMonth;
     state.followedStores = (d.followedStores || []).slice();
@@ -2817,27 +3155,33 @@ select.field { appearance: none; background-image: none; }
       return;
     }
     const canClose = sessionUnlocked;
+    const chev = '<svg class="chevron" width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 1l6 6-6 6"/></svg>';
+    const coins = '<svg width="46" height="46" viewBox="0 0 48 48" fill="none" aria-hidden="true"><ellipse cx="22" cy="34" rx="14" ry="5.5" fill="#E8A400"/><ellipse cx="22" cy="31" rx="14" ry="5.5" fill="#FFCC00"/><ellipse cx="22" cy="26" rx="14" ry="5.5" fill="#E8A400"/><ellipse cx="22" cy="23" rx="14" ry="5.5" fill="#FFD84D"/><circle cx="32" cy="15" r="9.5" fill="#FFC400"/><circle cx="32" cy="15" r="7.6" fill="#FFE066" stroke="#D99100" stroke-width="1"/><path d="M34 12.2c-.6-.8-1.6-1.1-2.6-1-1.5.2-2.2 1.9-.9 2.7 1 .6 2.4.5 3.2 1.4 1 1.2-.1 3-1.7 3-1 0-2-.4-2.6-1.2M32 9.5v11" stroke="#B87400" stroke-width="1.3" stroke-linecap="round"/></svg>';
+    const pen = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4.2-1 10-10a2.1 2.1 0 0 0-3-3l-10 10z"/><path d="M13.5 7.5l3 3"/></svg>';
+    const house = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7"/><path d="M6 10v9a1 1 0 0 0 1 1h3v-5h4v5h3a1 1 0 0 0 1-1v-9"/></svg>';
+    function faceBg(c) { return "background-color:" + esc(c || "#007AFF") + ";background-image:linear-gradient(155deg,rgba(255,255,255,.42),rgba(255,255,255,0) 58%)"; }
     body.innerHTML =
-      (canClose ? '<button type="button" class="link-btn" id="pg-close" style="margin-bottom:4px">Close</button>' : "") +
-      '<h1 class="pg-title">Who\'s using the app?</h1>' +
-      '<p class="pg-sub">Choose a household profile. Each person has their own data on this device.</p>' +
-      '<div class="pg-grid">' +
+      (canClose ? '<button type="button" class="pg-close" id="pg-close">Close</button>' : "") +
+      '<div class="pg-hero"><div class="pg-logo">' + coins + '</div><h1 class="pg-wordmark">Spare</h1><p class="pg-tagline">Spend smarter. Keep more.</p></div>' +
+      '<h2 class="pg-label">Who\'s using the app?</h2>' +
+      '<div class="pg-panel"><div class="pg-grid">' +
         db.profiles.map(function (p) {
+          const locked = p.pinHash && !(sessionUnlocked && state.profileId === p.id);
           return '<button type="button" class="pg-card" data-pick="' + esc(p.id) + '">' +
-            '<span class="face' + (p.pinHash ? " lock" : "") + '" style="background:' + esc(p.color || "#007AFF") + '">' + esc(p.pinHash && !(sessionUnlocked && state.profileId === p.id) ? "🔒" : (p.emoji || "🙂")) + "</span>" +
+            '<span class="face" style="' + faceBg(p.color) + '">' + esc(p.emoji || "🙂") + (locked ? '<span class="lockdot">🔒</span>' : "") + "</span>" +
             '<span class="pname">' + esc(p.name) + "</span></button>";
         }).join("") +
-        '<button type="button" class="pg-card add" id="pg-add"><span class="face">＋</span><span class="pname">Add profile</span></button>' +
       "</div>" +
-      '<div class="pg-actions">' +
-        '<button type="button" class="ghost-btn" id="pg-manage">Rename or delete…</button>' +
-        '<button type="button" class="ghost-btn" id="pg-household">Household summary' + (isPremium() ? "" : ' <span class="lock-badge">Premium</span>') + "</button>" +
+      '<button type="button" class="pg-add-capsule" id="pg-add"><span aria-hidden="true" style="font-size:22px;line-height:1">＋</span> Add profile</button></div>' +
+      '<div class="group pg-list">' +
+        '<button type="button" class="row" id="pg-manage"><span class="glyph" style="background:#FF9500">' + pen + '</span><span class="grow"><div class="title">Rename or delete</div><div class="sub">Edit names, avatars, currency and PIN</div></span>' + chev + "</button>" +
+        '<button type="button" class="row" id="pg-household"><span class="glyph" style="background:#AF52DE">' + house + '</span><span class="grow"><div class="title">Household summary' + (isPremium() ? "" : ' <span class="lock-badge">Premium</span>') + '</div><div class="sub">Combined totals, kept in each currency</div></span>' + chev + "</button>" +
       "</div>" +
-      (gateView === "manage" ? '<div class="group" style="margin-top:16px">' + db.profiles.map(function (p) {
+      (gateView === "manage" ? '<h2 class="pg-label">Edit a profile</h2><div class="group">' + db.profiles.map(function (p) {
         return '<button type="button" class="row" data-edit-profile="' + esc(p.id) + '">' + profileFace(p, 36) +
-          '<span class="grow"><div class="title">' + esc(p.name) + '</div><div class="sub">' + esc((L.countryByCode(p.country).name) + " · " + (p.currency || "CAD")) + (p.pinHash ? " · PIN" : "") + "</div></span>" +
-          '<svg class="chevron" width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 1l6 6-6 6"/></svg></button>';
-      }).join("") + "</div>" : "");
+          '<span class="grow"><div class="title">' + esc(p.name) + '</div><div class="sub">' + esc((L.countryByCode(p.country).name) + " · " + (p.currency || "CAD")) + (p.pinHash ? " · PIN" : "") + "</div></span>" + chev + "</button>";
+      }).join("") + "</div>" : "") +
+      '<p class="pg-foot">Each person has their own data, stored privately on this device.</p>';
   }
 
   function openUpsell(feature) {
@@ -3098,12 +3442,15 @@ select.field { appearance: none; background-image: none; }
     const income = summary.combined;
     const subs = totalMonthlySubs();
     const exp = totalExpensesThisMonth();
-    const spending = subs + exp;
+    const ymH = selectedYearMonth();
+    const fixed = L.fixedMonthTotal(state.fixedExpenses, ymH.year, ymH.month);
+    const spending = subs + exp + fixed;
     const leftover = income - spending;
     const over = spending > income && income > 0 || (spending > 0 && income === 0);
     const denom = Math.max(income, spending, 1);
     const subPct = Math.min(100, (subs / denom) * 100);
-    const expPct = Math.min(100 - subPct, (exp / denom) * 100);
+    const fixedPct = Math.min(100 - subPct, (fixed / denom) * 100);
+    const expPct = Math.min(100 - subPct - fixedPct, (exp / denom) * 100);
     const groceryMonthly = L.groceryMonthlyEstimate(state.grocery);
     const payCount = summary.deposits.filter(function (d) { return d.type === "salary"; }).length;
 
@@ -3111,6 +3458,7 @@ select.field { appearance: none; background-image: none; }
       return a.nextRenewal < b.nextRenewal ? -1 : 1;
     }).slice(0, 3);
 
+    const nextBills = L.upcomingFixedDue(state.fixedExpenses, new Date(), 3);
     const sales = L.upcomingSaleEvents(new Date(), 2);
     const nextSale = sales[0];
 
@@ -3122,12 +3470,13 @@ select.field { appearance: none; background-image: none; }
         '<div class="stats">' +
           '<div class="stat"><div class="k">Income in month</div><div class="v tabular">' + esc(money(income)) + "</div></div>" +
           '<div class="stat"><div class="k">Subscriptions</div><div class="v tabular">' + esc(money(subs)) + "</div></div>" +
+          '<div class="stat"><div class="k">Fixed bills</div><div class="v tabular">' + esc(money(fixed)) + "</div></div>" +
           '<div class="stat"><div class="k">Expenses</div><div class="v tabular">' + esc(money(exp)) + "</div></div>" +
         "</div>" +
-        '<div class="bar" aria-hidden="true"><span style="width:' + subPct + '%;background:#AF52DE"></span><span style="width:' + expPct + '%;background:#FF2D55"></span></div>' +
+        '<div class="bar" aria-hidden="true"><span style="width:' + subPct + '%;background:#AF52DE"></span><span style="width:' + fixedPct + '%;background:#FF9500"></span><span style="width:' + expPct + '%;background:#FF2D55"></span></div>' +
         '<div class="bar-caption"><span>Spending ' + esc(money(spending)) + '</span><span>Deposits ' + esc(money(income)) + "</span></div>" +
         (payCount ? '<p class="hint" style="margin:8px 0 0;text-align:left">Income is the actual deposits dated in this month' + (payCount === 3 ? ", including a 3-payday salary month" : "") + ".</p>" : "") +
-        '<div class="warn' + (over ? " show" : "") + '" id="budget-warning">Spending is outpacing your income this month by ' + esc(money(Math.max(0, spending - income))) + ". Subscriptions (" + esc(money(subs)) + ") plus this month's expenses (" + esc(money(exp)) + ") exceed deposits received this month.</div>" +
+        '<div class="warn' + (over ? " show" : "") + '" id="budget-warning">Spending is outpacing your income this month by ' + esc(money(Math.max(0, spending - income))) + ". Subscriptions (" + esc(money(subs)) + "), fixed bills (" + esc(money(fixed)) + ") and this month's expenses (" + esc(money(exp)) + ") exceed deposits received this month.</div>" +
         '<div class="breakdown" id="income-breakdown">' +
           '<div class="br"><span class="k">Salaries</span><span class="v tabular">' + esc(money(summary.salaries)) + "</span></div>" +
           '<div class="br"><span class="k">Benefits</span><span class="v tabular">' + esc(money(summary.benefits)) + "</span></div>" +
@@ -3135,6 +3484,15 @@ select.field { appearance: none; background-image: none; }
           '<div class="br"><span class="k">Grocery list (est. monthly)</span><span class="v tabular">' + esc(money(groceryMonthly)) + "</span></div>" +
         "</div>" +
       "</section>" +
+      '<h2 class="group-title">Fixed vs. variable</h2>' +
+      fixedVsVariableCardHtml({ fixed: fixed, variable: exp, subs: subs, total: spending }, "This month's budget") +
+      (nextBills.length ? '<h2 class="group-title">Next bills due</h2><div class="group" id="home-bills">' + nextBills.map(function (u) {
+        const days = L.daysUntil(u.date);
+        const when = days === 0 ? "Today" : days === 1 ? "Tomorrow" : "In " + days + " days";
+        return '<button type="button" class="row' + (days <= 7 ? " soon" : "") + '" data-goto-fixed="1"><span class="glyph" style="background:' + (L.FIXED_GROUP_COLORS[u.item.category] || FIXED_COLOR) + '">' + esc(initials(u.name || "Bill")) + "</span>" +
+          '<span class="grow"><div class="title">' + esc(u.name) + '</div><div class="sub renew">' + esc(when + " · " + dateFmt.format(L.parseISODate(u.date))) + "</div></span>" +
+          '<span class="meta"><div class="amount tabular">' + esc(money(u.amount)) + "</div></span></button>";
+      }).join("") + "</div>" : "") +
       '<h2 class="group-title">Deposits this month</h2>' +
       depositRowsHtml(summary.deposits, "No pay or benefit deposits dated in this month.") +
       '<h2 class="group-title">Spending by category</h2>' +
@@ -3288,28 +3646,287 @@ select.field { appearance: none; background-image: none; }
       (items.length ? '<div class="group" style="padding-bottom:6px">' + listHtml + "</div>" : '<div class="empty"><h3>Your list is empty</h3><p>Add staples you buy every week or two. Check them off while you shop, then start a new trip to reuse the list.</p></div>');
   }
 
-  function renderExpenses(root) {
-    setNav("Expenses", "");
-    const list = state.expenses.slice().sort(function (a, b) {
-      return a.date < b.date ? 1 : a.date > b.date ? -1 : 0;
+  /* ---- Spending: Overview / Variable / Fixed ---- */
+  let expView = "overview";
+  let expMode = "month";
+  let expYear = null;
+  const FIXED_COLOR = "#FF9500";
+  const SUBS_COLOR = "#AF52DE";
+  function expYearValue() { return expYear == null ? selectedYearMonth().year : expYear; }
+  function expensesWithPrefix(prefix) {
+    return state.expenses.filter(function (e) { return String(e.date).slice(0, prefix.length) === prefix; });
+  }
+  function categoryTotalsFor(list) {
+    const map = {};
+    L.CATEGORIES.forEach(function (c) { map[c] = 0; });
+    list.forEach(function (e) {
+      const c = L.CATEGORIES.indexOf(e.category) >= 0 ? e.category : "Other";
+      map[c] += Number(e.amount) || 0;
     });
-    const monthList = expensesThisMonth();
-    root.innerHTML =
-      '<div class="total-chip"><span class="k">This month</span><span class="v tabular">' + esc(money(totalExpensesThisMonth())) + "</span></div>" +
+    return map;
+  }
+  function sumAmounts(list) { return list.reduce(function (s, e) { return s + (Number(e.amount) || 0); }, 0); }
+  function variableMonthly(year) {
+    const out = [];
+    for (let m = 0; m < 12; m++) out.push(sumAmounts(expensesWithPrefix(year + "-" + String(m + 1).padStart(2, "0"))));
+    return out;
+  }
+  function incomeForMonth(year, month) { return L.depositsSummary(state.income, year, month).combined; }
+  // One consistent definition everywhere: spending = variable expenses + fixed bills + subscriptions.
+  function periodFigures(year, month) {
+    const subsMonthly = totalMonthlySubs();
+    if (month == null) {
+      const v = variableMonthly(year);
+      const f = L.fixedYearMonthly(state.fixedExpenses, year);
+      const sum = function (a) { return a.reduce(function (x, y) { return x + y; }, 0); };
+      let inc = 0;
+      for (let m = 0; m < 12; m++) inc += incomeForMonth(year, m);
+      const variable = sum(v), fixed = sum(f), subs = subsMonthly * 12;
+      return { variable: variable, fixed: fixed, subs: subs, total: variable + fixed + subs, income: inc,
+        perMonth: v.map(function (x, i) { return x + f[i] + subsMonthly; }), variablePerMonth: v };
+    }
+    const prefix = year + "-" + String(month + 1).padStart(2, "0");
+    const list = expensesWithPrefix(prefix);
+    const variable = sumAmounts(list);
+    const fixed = L.fixedMonthTotal(state.fixedExpenses, year, month);
+    return { variable: variable, fixed: fixed, subs: subsMonthly, total: variable + fixed + subsMonthly, income: incomeForMonth(year, month), list: list };
+  }
+  function breakdownRows(list, fixedByGroup, subsTotal, scope) {
+    const totals = categoryTotalsFor(list);
+    const rows = L.CATEGORIES.filter(function (c) { return totals[c] > 0; }).map(function (c) {
+      return { name: c, value: totals[c], color: L.CATEGORY_COLORS[c] };
+    });
+    if (scope === "overview") {
+      Object.keys(fixedByGroup || {}).forEach(function (g) {
+        if (fixedByGroup[g] > 0) rows.push({ name: g + " (fixed)", value: fixedByGroup[g], color: L.FIXED_GROUP_COLORS[g] || FIXED_COLOR });
+      });
+      if (subsTotal > 0) rows.push({ name: "Subscriptions", value: subsTotal, color: SUBS_COLOR });
+    }
+    return rows.sort(function (a, b) { return b.value - a.value; });
+  }
+  function breakdownHtml(rows, emptyText) {
+    if (!rows.length) return '<div class="muted">' + esc(emptyText) + "</div>";
+    const total = rows.reduce(function (s, r) { return s + r.value; }, 0);
+    return rows.map(function (r) {
+      const pct = total > 0 ? (r.value / total) * 100 : 0;
+      return '<div class="cat-row"><span class="n"><span class="swatch" style="background:' + r.color + '"></span>' + esc(r.name) + '<span class="pct">' + (isHidden() ? "" : Math.round(pct) + "%") + "</span></span>" +
+        '<span class="a tabular">' + esc(money(r.value)) + "</span>" +
+        '<span class="bar"><i style="width:' + (isHidden() ? 0 : pct.toFixed(1)) + "%;background:" + r.color + '"></i></span></div>';
+    }).join("");
+  }
+  function isHidden() { return !!state.hideAmounts; }
+  function fixedGroupYear(year) {
+    const map = {};
+    for (let m = 0; m < 12; m++) {
+      const g = L.fixedByGroupInMonth(state.fixedExpenses, year, m);
+      Object.keys(g).forEach(function (k) { map[k] = (map[k] || 0) + g[k]; });
+    }
+    return map;
+  }
+  function expenseRowsHtml(list) {
+    const sorted = list.slice().sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
+    return '<div class="group">' + sorted.map(function (e) {
+      const color = L.CATEGORY_COLORS[e.category] || L.CATEGORY_COLORS.Other;
+      return '<button type="button" class="row" data-edit-exp="' + esc(e.id) + '">' +
+        '<span class="glyph" style="background:' + color + '">' + esc((e.category || "O").slice(0, 2)) + "</span>" +
+        '<span class="grow"><div class="title">' + esc(e.merchant || "Expense") + '</div><div class="sub">' + esc(e.category) + " · " + esc(dateFmt.format(L.parseISODate(e.date))) + (e.source === "receipt" ? " · Scanned" : "") + "</div></span>" +
+        '<span class="meta"><div class="amount tabular">' + esc(money(e.amount)) + "</div></span>" +
+        '<svg class="chevron" width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 1l6 6-6 6"/></svg></button>';
+    }).join("") + "</div>";
+  }
+  function splitBarHtml(f) {
+    const t = f.total > 0 ? f.total : 1;
+    const w = function (x) { return isHidden() ? 0 : Math.max(0, (x / t) * 100).toFixed(1); };
+    return '<div class="splitbar" aria-hidden="true"><span style="width:' + w(f.fixed) + "%;background:" + FIXED_COLOR + '"></span><span style="width:' + w(f.variable) + '%;background:#FF2D55"></span><span style="width:' + w(f.subs) + "%;background:" + SUBS_COLOR + '"></span></div>';
+  }
+  function fixedVsVariableCardHtml(f, title) {
+    const base = f.fixed + f.variable;
+    const pctF = base > 0 && !isHidden() ? Math.round((f.fixed / base) * 100) : null;
+    return '<div class="card fvv" id="fixed-vs-variable"><h3 class="card-title">' + esc(title || "Fixed vs. variable spending") + "</h3>" + splitBarHtml(f) +
+      '<div class="fvv-legend">' +
+        '<div><span class="swatch" style="background:' + FIXED_COLOR + '"></span><span class="lk">Fixed bills</span><span class="lv tabular">' + esc(money(f.fixed)) + (pctF != null ? ' <em>' + pctF + "%</em>" : "") + "</span></div>" +
+        '<div><span class="swatch" style="background:#FF2D55"></span><span class="lk">Variable</span><span class="lv tabular">' + esc(money(f.variable)) + (pctF != null ? ' <em>' + (100 - pctF) + "%</em>" : "") + "</span></div>" +
+        '<div><span class="swatch" style="background:' + SUBS_COLOR + '"></span><span class="lk">Subscriptions</span><span class="lv tabular">' + esc(money(f.subs)) + "</span></div>" +
+      "</div></div>";
+  }
+  function fixedFreqLabel(f) { return f === "yearly" ? "Annually" : freqLabel(f); }
+
+  function fixedRowHtml(it) {
+    const next = L.nextFixedDue(it, new Date());
+    const color = L.FIXED_GROUP_COLORS[it.category] || FIXED_COLOR;
+    const hasAmt = it.amount !== "" && it.amount != null && !isNaN(Number(it.amount));
+    const eq = L.fixedMonthlyEquivalent(it);
+    let sub = fixedFreqLabel(it.frequency) + " · " + (next ? "next " + dateFmt.format(L.parseISODate(next)) : "ended");
+    if (it.endDate && next) sub += " · until " + dateFmt.format(L.parseISODate(it.endDate));
+    return '<button type="button" class="row" data-edit-fixed="' + esc(it.id) + '">' +
+      '<span class="glyph" style="background:' + color + '">' + esc(initials(it.name || "Bill")) + "</span>" +
+      '<span class="grow"><div class="title">' + esc(it.name) + '</div><div class="sub">' + esc(sub) + "</div>" + (it.note ? '<div class="sub note">' + esc(it.note) + "</div>" : "") + "</span>" +
+      '<span class="meta"><div class="amount tabular">' + (hasAmt ? esc(money(it.amount)) : "—") + "</div>" +
+        (hasAmt && it.frequency !== "monthly" ? '<div class="sub">' + esc(money(eq)) + "/mo</div>" : "") + "</span>" +
+      '<svg class="chevron" width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 1l6 6-6 6"/></svg></button>';
+  }
+  function fixedPresetGridHtml() {
+    return '<h2 class="group-title">Add a bill</h2>' +
+      '<p class="presets-intro">Presets for ' + esc(L.countryByCode(state.country).name) + ' fill in a name, category and typical frequency. You enter the amount.</p>' +
+      '<div class="preset-grid" id="fixed-preset-grid">' + L.fixedPresetsForCountry(state.country).map(function (p, i) {
+        return '<button type="button" class="preset" data-fixed-preset="' + i + '"><span class="approx">' + esc(p.group) + (p.optional ? " · if applicable" : "") + '</span><span class="pname">' + esc(p.name) + '</span><span class="pprice">' + esc(fixedFreqLabel(p.frequency)) + " · amount left blank</span></button>";
+      }).join("") + "</div>";
+  }
+  function renderFixedView() {
+    const items = state.fixedExpenses.slice();
+    const monthly = L.fixedMonthlyTotal(items);
+    const now = new Date();
+    const upcoming = L.upcomingFixedDue(items, now, 4);
+    const sorted = items.slice().sort(function (a, b) {
+      const na = L.nextFixedDue(a, now) || "9999", nb = L.nextFixedDue(b, now) || "9999";
+      return na < nb ? -1 : na > nb ? 1 : 0;
+    });
+    const avgInc = averageMonthlyIncome();
+    const pctInc = avgInc > 0 && !isHidden() ? Math.round((monthly / avgInc) * 100) : null;
+    return '<div class="card exp-total" id="fixed-total"><div class="k">Fixed bills · monthly equivalent</div><div class="v tabular">' + esc(money(monthly)) + '</div><div class="s">' +
+        items.length + (items.length === 1 ? " bill" : " bills") + " · about " + esc(money(monthly * 12)) + " a year" + (pctInc != null ? " · " + pctInc + "% of average income" : "") + "</div></div>" +
+      (upcoming.length ? '<h2 class="group-title">Next due</h2><div class="group" id="fixed-upcoming">' + upcoming.map(function (u) {
+        const days = L.daysUntil(u.date);
+        const when = days === 0 ? "Today" : days === 1 ? "Tomorrow" : "In " + days + " days";
+        return '<button type="button" class="row' + (days <= 7 ? " soon" : "") + '" data-edit-fixed="' + esc(u.id) + '">' +
+          '<span class="glyph" style="background:' + (L.FIXED_GROUP_COLORS[u.item.category] || FIXED_COLOR) + '">' + esc(initials(u.name || "Bill")) + "</span>" +
+          '<span class="grow"><div class="title">' + esc(u.name) + '</div><div class="sub renew">' + esc(when + " · " + dateFmt.format(L.parseISODate(u.date))) + "</div></span>" +
+          '<span class="meta"><div class="amount tabular">' + esc(money(u.amount)) + "</div></span></button>";
+      }).join("") + "</div>" : "") +
+      '<h2 class="group-title">All fixed bills</h2>' +
+      (sorted.length ? '<div class="group" id="fixed-list">' + sorted.map(fixedRowHtml).join("") + "</div>"
+        : '<div class="empty"><h3>No fixed bills yet</h3><p>Rent, utilities, insurance, loans and other bills that repeat. Pick a preset below or add a custom one.</p></div>') +
+      fixedPresetGridHtml();
+  }
+
+  function renderExpenses(root) {
+    const addBtn = expView === "fixed" ? '<button type="button" class="pill-btn" id="btn-add-fixed">＋ Bill</button>' : "";
+    setNav("Spending", addBtn);
+    const viewSeg = '<div class="seg exp-seg" id="exp-view-seg">' +
+      [["overview", "Overview"], ["variable", "Variable"], ["fixed", "Fixed"]].map(function (v) {
+        return '<button type="button" data-exp-view="' + v[0] + '" class="' + (expView === v[0] ? "on" : "") + '">' + v[1] + "</button>";
+      }).join("") + "</div>";
+    if (expView === "fixed") { root.innerHTML = viewSeg + renderFixedView(); return; }
+
+    const ym = selectedYearMonth();
+    const year = expYearValue();
+    const isYear = expMode === "year";
+    const chevL = '<svg width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 1 1 7l6 6"/></svg>';
+    const chevR = '<svg width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 1l6 6-6 6"/></svg>';
+    const seg = '<div class="seg exp-seg" id="exp-seg">' +
+      '<button type="button" data-exp-mode="month" class="' + (!isYear ? "on" : "") + '">Month</button>' +
+      '<button type="button" data-exp-mode="year" class="' + (isYear ? "on" : "") + '">Year</button></div>';
+    const label = !isYear ? monthFmt.format(new Date(ym.year, ym.month, 1)) : String(year);
+    const nav = '<div class="period-nav"><button type="button" id="btn-exp-prev" aria-label="Previous ' + expMode + '">' + chevL + "</button>" +
+      '<div class="plabel" id="exp-period-label">' + esc(label) + '</div>' +
+      '<button type="button" id="btn-exp-next" aria-label="Next ' + expMode + '">' + chevR + "</button></div>";
+    const actions =
       '<div class="action-stack">' +
         '<button type="button" class="action-card" id="btn-scan"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3.5"/><path d="M8 5V3m8 2V3"/></svg></span><span><div class="t">Scan receipt</div><div class="d">Take a photo or upload one — we\'ll read the merchant, total, and category</div></span></button>' +
         '<button type="button" class="action-card" id="btn-add-exp"><span class="ic" style="background:rgba(52,199,89,.14);color:#34C759"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span><span><div class="t">Add manually</div><div class="d">Amount, date, merchant, and category</div></span></button>' +
-      "</div>" +
-      (list.length ? '<div class="group">' + list.map(function (e) {
-        const color = L.CATEGORY_COLORS[e.category] || L.CATEGORY_COLORS.Other;
-        return '<button type="button" class="row" data-edit-exp="' + esc(e.id) + '">' +
-          '<span class="glyph" style="background:' + color + '">' + esc((e.category || "O").slice(0, 2)) + "</span>" +
-          '<span class="grow"><div class="title">' + esc(e.merchant || "Expense") + '</div><div class="sub">' + esc(e.category) + " · " + esc(dateFmt.format(L.parseISODate(e.date))) + (e.source === "receipt" ? " · Scanned" : "") + "</div></span>" +
-          '<span class="meta"><div class="amount tabular">' + esc(money(e.amount)) + "</div></span>" +
-          '<svg class="chevron" width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 1l6 6-6 6"/></svg></button>';
-      }).join("") + "</div>" : '<div class="empty"><h3>No expenses yet</h3><p>Scan a receipt or add one by hand. Categories include Fuel, Groceries, Eating Out, and more.</p></div>');
-    void monthList;
+      "</div>";
+    const fig = isYear ? periodFigures(year, null) : periodFigures(ym.year, ym.month);
+    const overview = expView === "overview";
+    const list = isYear ? expensesWithPrefix(year + "-") : fig.list;
+    const periodName = isYear ? String(year) : monthFmt.format(new Date(ym.year, ym.month, 1));
+    const mainTotal = overview ? fig.total : fig.variable;
+    const fixedGroups = isYear ? fixedGroupYear(year) : L.fixedByGroupInMonth(state.fixedExpenses, ym.year, ym.month);
+    const rows = breakdownRows(list, fixedGroups, fig.subs, overview ? "overview" : "variable");
+    let body = "";
+    const sub1 = overview
+      ? (isHidden() ? "" : (fig.income > 0 ? "Income " + money(fig.income) + " · " + (fig.income - fig.total >= 0 ? "left " + money(fig.income - fig.total) : "over by " + money(fig.total - fig.income)) : "No income recorded in this period"))
+      : list.length + (list.length === 1 ? " expense" : " expenses");
+    body += '<div class="card exp-total" id="exp-total"><div class="k">' + esc(periodName) + (overview ? " · total spending" : " · variable spending") + '</div><div class="v tabular">' + esc(money(mainTotal)) + '</div><div class="s" id="exp-total-sub">' + esc(sub1) + "</div></div>";
+    if (overview) {
+      body += fixedVsVariableCardHtml(fig, "Fixed vs. variable spending");
+      if (isYear) body += yearBarsCard(year, fig.perMonth, "Monthly totals", "Tap a bar to open that month.");
+      body += '<div class="card" style="margin-bottom:16px" id="exp-breakdown"><h3 class="card-title">Where it goes</h3>' + breakdownHtml(rows, "No spending recorded in this period.") + "</div>";
+    } else {
+      if (isYear) body += yearBarsCard(year, fig.variablePerMonth, "Monthly variable spending", "Tap a bar to open that month.");
+      body += '<div class="card" style="margin-bottom:16px" id="exp-breakdown"><h3 class="card-title">By category</h3>' + breakdownHtml(rows, "No expenses in this period yet.") + "</div>";
+      body += actions;
+      if (!isYear) body += list.length ? expenseRowsHtml(list) : '<div class="empty"><h3>No expenses this month</h3><p>Scan a receipt or add one by hand. Use the arrows to look at other months.</p></div>';
+    }
+    root.innerHTML = viewSeg + seg + nav + body;
   }
+  function yearBarsCard(year, totals, title, note) {
+    const max = Math.max.apply(null, totals.concat([0]));
+    const mf = new Intl.DateTimeFormat(state.locale || "en-CA", { month: "narrow" });
+    const nowYM = L.yearMonthOf(new Date());
+    const bars = '<div class="bars" id="exp-bars">' + totals.map(function (t, m) {
+      const ymStr = year + "-" + String(m + 1).padStart(2, "0");
+      const h = max > 0 && !isHidden() ? Math.max(t > 0 ? 4 : 0, Math.round((t / max) * 118)) : 0;
+      const full = monthFmt.format(new Date(year, m, 1));
+      return '<button type="button" data-exp-month="' + ymStr + '" class="' + (t > 0 ? "" : "zero ") + (ymStr === nowYM ? "cur" : "") + '" aria-label="' + esc(full + ": " + money(t)) + '">' +
+        '<span class="col" style="height:' + h + 'px"></span><span class="m">' + esc(mf.format(new Date(year, m, 1))) + "</span></button>";
+    }).join("") + "</div>";
+    const active = totals.filter(function (t) { return t > 0; }).length;
+    const avg = active ? totals.reduce(function (a, b) { return a + b; }, 0) / active : 0;
+    return '<div class="card" style="margin-bottom:16px"><h3 class="card-title">' + esc(title) + "</h3>" + bars +
+      '<p class="bars-note">' + (max > 0 ? esc(note) + (isHidden() ? "" : " Highest month: " + money(max) + ". Average: " + money(avg) + ".") : "Nothing to chart yet.") + "</p></div>";
+  }
+
+  /* ---- Fixed expense sheet ---- */
+  function fixedFormHtml(it) {
+    const i = it || {};
+    return '<div class="form-group"><label for="f-fname">Name</label><input class="field" id="f-fname" value="' + esc(i.name || "") + '" placeholder="e.g. Rent"></div>' +
+      '<div class="form-group"><label for="f-fcat">Category</label><select class="field" id="f-fcat">' +
+        L.FIXED_GROUPS.map(function (g) { return '<option value="' + esc(g) + '"' + (g === (i.category || "Other") ? " selected" : "") + ">" + esc(g) + "</option>"; }).join("") + "</select></div>" +
+      '<div class="form-group"><label for="f-famount">Amount per payment (' + esc(currencyCodeLabel()) + ')</label><input class="field" id="f-famount" inputmode="decimal" value="' + esc(i.amount === "" || i.amount == null ? "" : i.amount) + '" placeholder="Enter your amount"></div>' +
+      '<div class="form-group"><label>Frequency</label><div class="freq-grid" id="f-freq">' +
+        L.FIXED_FREQUENCIES.map(function (f) { return '<button type="button" data-freq="' + f + '" class="' + ((i.frequency || "monthly") === f ? "on" : "") + '">' + fixedFreqLabel(f) + "</button>"; }).join("") + "</div></div>" +
+      '<div class="form-group"><label for="f-fdue">Next due date</label><input class="field" id="f-fdue" type="date" value="' + esc(i.nextDue || "") + '"></div>' +
+      '<div class="form-group"><label for="f-fend">End date (optional)</label><input class="field" id="f-fend" type="date" value="' + esc(i.endDate || "") + '"></div>' +
+      '<div class="form-group"><label for="f-fnote">Note (optional)</label><input class="field" id="f-fnote" value="' + esc(i.note || "") + '" placeholder="Account number, lender, reminder…"></div>' +
+      '<p class="hint">The due date sets the schedule: monthly bills repeat on the same day of the month. If this bill is already in Subscriptions, don\'t add it here too.' + (i._hint ? " " + esc(i._hint) : "") + "</p>" +
+      (it && it.id ? '<button type="button" class="destructive" id="btn-delete">Delete bill</button>' : "");
+  }
+  function openFixedSheet(item) {
+    sheetMode = "fixed";
+    sheetContext = item && item.id ? { id: item.id } : { presetId: item && item.presetId };
+    openSheet(item && item.id ? "Edit bill" : (item && item._fromPreset ? "Add " + item.name : "Add fixed bill"), fixedFormHtml(item));
+    const freq = document.getElementById("f-freq");
+    if (freq) freq.addEventListener("click", function (e) {
+      const b = e.target.closest("button[data-freq]");
+      if (!b) return;
+      freq.querySelectorAll("button").forEach(function (x) { x.classList.remove("on"); });
+      b.classList.add("on");
+    });
+  }
+  function saveFixed() {
+    const name = (document.getElementById("f-fname").value || "").trim();
+    const amount = parseFloat(String(document.getElementById("f-famount").value).replace(",", "."));
+    const freqBtn = document.querySelector("#f-freq button.on");
+    const frequency = freqBtn ? freqBtn.getAttribute("data-freq") : "monthly";
+    const nextDue = document.getElementById("f-fdue").value;
+    const endDate = document.getElementById("f-fend").value;
+    if (!name) return void toastish("Please enter a name.");
+    if (isNaN(amount) || amount < 0) return void toastish("Please enter the amount. Presets do not fill this in.");
+    if (!nextDue) return void toastish("Please pick the next due date.");
+    if (endDate && endDate < nextDue) return void toastish("The end date is before the next due date.");
+    const first = function (iso) { return iso.slice(0, 7) + "-01"; };
+    const data = {
+      name: name, amount: amount, frequency: frequency, nextDue: nextDue,
+      category: document.getElementById("f-fcat").value || "Other",
+      endDate: endDate || "", note: (document.getElementById("f-fnote").value || "").trim()
+    };
+    if (sheetContext && sheetContext.id) {
+      state.fixedExpenses = state.fixedExpenses.map(function (x) {
+        if (x.id !== sheetContext.id) return x;
+        const since = x.since && x.since < first(nextDue) ? x.since : first(nextDue);
+        return Object.assign({}, x, data, { since: since });
+      });
+    } else {
+      const t = todayISO();
+      data.since = first(nextDue < t ? nextDue : t);
+      if (sheetContext && sheetContext.presetId) data.presetId = sheetContext.presetId;
+      state.fixedExpenses.push(Object.assign({ id: uid() }, data));
+    }
+    persist();
+    closeSheet();
+    render();
+  }
+
 
   function shopLink(store, label) {
     const url = store.custom ? L.safeUrl(store.url) : store.url;
@@ -4173,6 +4790,13 @@ select.field { appearance: none; background-image: none; }
         { id: uid(), name: "ChatGPT Plus", cost: 27.99, cycle: "monthly", nextRenewal: addDaysISO(6) },
         { id: uid(), name: "Apple Music", cost: 12.99, cycle: "monthly", nextRenewal: addDaysISO(18) }
       ],
+      fixedExpenses: [
+        { id: uid(), name: "Rent (example)", category: "Housing", amount: 1650, frequency: "monthly", nextDue: L.toISODate(new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1)), since: L.toISODate(new Date(new Date().getFullYear(), 0, 1)), note: "Sample amount" },
+        { id: uid(), name: "Electricity (example)", category: "Utilities", amount: 96, frequency: "monthly", nextDue: addDaysISO(9), since: L.toISODate(new Date(new Date().getFullYear(), 0, 1)), note: "" },
+        { id: uid(), name: "Internet (example)", category: "Communication", amount: 79, frequency: "monthly", nextDue: addDaysISO(15), since: L.toISODate(new Date(new Date().getFullYear(), 0, 1)), note: "" },
+        { id: uid(), name: "Car insurance (example)", category: "Insurance", amount: 142, frequency: "monthly", nextDue: addDaysISO(4), since: L.toISODate(new Date(new Date().getFullYear(), 0, 1)), note: "" },
+        { id: uid(), name: "Property tax installment (example)", category: "Taxes", amount: 780, frequency: "quarterly", nextDue: addDaysISO(40), since: L.toISODate(new Date(new Date().getFullYear(), 0, 1)), note: "" }
+      ],
       income: [
         { id: uid(), name: "Paycheque", amount: 2400, frequency: "bi-weekly", type: "salary", nextPayment: "2026-11-02" },
         { id: uid(), name: "Canada Child Benefit", amount: 547.83, frequency: "monthly", type: "benefit", benefitId: "ccb", nextPayment: "2026-11-20" }
@@ -4226,6 +4850,7 @@ select.field { appearance: none; background-image: none; }
     state.subscriptions = data.subscriptions;
     state.income = data.income;
     state.expenses = data.expenses;
+    state.fixedExpenses = data.fixedExpenses || [];
     state.grocery = data.grocery || L.defaultGroceryList();
     state.selectedMonth = L.yearMonthOf(new Date());
     const available = L.storesForCountry(state.country).map(function (s) { return s.id; });
@@ -4249,6 +4874,7 @@ select.field { appearance: none; background-image: none; }
     state.subscriptions = [];
     state.income = [];
     state.expenses = [];
+    state.fixedExpenses = [];
     state.grocery = L.defaultGroceryList();
     state.selectedMonth = L.yearMonthOf(new Date());
     state.followedStores = [];
@@ -4420,6 +5046,48 @@ select.field { appearance: none; background-image: none; }
       if (s) openSubSheet(s);
       return;
     }
+    if (e.target.closest("[data-goto-fixed]")) { expView = "fixed"; state.tab = "expenses"; render(); return; }
+    const expViewBtn = e.target.closest("[data-exp-view]");
+    if (expViewBtn) {
+      expView = expViewBtn.getAttribute("data-exp-view");
+      render();
+      return;
+    }
+    if (e.target.closest("#btn-add-fixed")) return void openFixedSheet({ name: "", category: "Housing", amount: "", frequency: "monthly", nextDue: todayISO() });
+    const fixedPreset = e.target.closest("[data-fixed-preset]");
+    if (fixedPreset) {
+      const pr = L.fixedPresetsForCountry(state.country)[Number(fixedPreset.getAttribute("data-fixed-preset"))];
+      if (!pr) return;
+      return void openFixedSheet({ name: pr.id === "custom" ? "" : pr.name, category: pr.group, amount: "", frequency: pr.frequency, nextDue: todayISO(), presetId: pr.id, _hint: pr.hint, _fromPreset: true });
+    }
+    const editFixed = e.target.closest("[data-edit-fixed]");
+    if (editFixed) {
+      const fx = state.fixedExpenses.find(function (x) { return x.id === editFixed.getAttribute("data-edit-fixed"); });
+      if (fx) openFixedSheet(fx);
+      return;
+    }
+    const expModeBtn = e.target.closest("[data-exp-mode]");
+    if (expModeBtn) {
+      expMode = expModeBtn.getAttribute("data-exp-mode") === "year" ? "year" : "month";
+      if (expMode === "year") expYear = selectedYearMonth().year;
+      render();
+      return;
+    }
+    if (e.target.closest("#btn-exp-prev") || e.target.closest("#btn-exp-next")) {
+      const dir = e.target.closest("#btn-exp-next") ? 1 : -1;
+      if (expMode === "year") { expYear = expYearValue() + dir; }
+      else { state.selectedMonth = L.shiftYearMonth(state.selectedMonth, dir); persist(); }
+      render();
+      return;
+    }
+    const expMonthBtn = e.target.closest("[data-exp-month]");
+    if (expMonthBtn) {
+      state.selectedMonth = expMonthBtn.getAttribute("data-exp-month");
+      expMode = "month";
+      persist();
+      render();
+      return;
+    }
     const prevM = e.target.closest("#btn-month-prev");
     if (prevM) {
       state.selectedMonth = L.shiftYearMonth(state.selectedMonth, -1);
@@ -4558,6 +5226,7 @@ select.field { appearance: none; background-image: none; }
   document.getElementById("sheet-right").addEventListener("click", function () {
     if (sheetMode === "sub") saveSub();
     else if (sheetMode === "income") saveIncome();
+    else if (sheetMode === "fixed") saveFixed();
     else if (sheetMode === "gitem") saveGroceryItem();
     else if (sheetMode === "exp" || sheetMode === "receipt") saveExp();
     else if (sheetMode === "signup-offer") saveOfferEditor();
@@ -4592,6 +5261,8 @@ select.field { appearance: none; background-image: none; }
     if (!ok) return;
     if (sheetMode === "sub" && sheetContext.id) {
       state.subscriptions = state.subscriptions.filter(function (s) { return s.id !== sheetContext.id; });
+    } else if (sheetMode === "fixed" && sheetContext.id) {
+      state.fixedExpenses = state.fixedExpenses.filter(function (s) { return s.id !== sheetContext.id; });
     } else if (sheetMode === "income" && sheetContext.id) {
       state.income = state.income.filter(function (s) { return s.id !== sheetContext.id; });
     } else if ((sheetMode === "exp" || sheetMode === "receipt") && sheetContext.id) {
@@ -4748,6 +5419,8 @@ select.field { appearance: none; background-image: none; }
     openReceiptConfirm: openReceiptConfirm,
     openSubSheet: openSubSheet,
     switchTab: function (tab) { state.tab = tab; render(); },
+    setMonth: function (ym) { state.selectedMonth = ym; persist(); render(); },
+    setSpendingView: function (view, mode) { expView = view || "overview"; if (mode) { expMode = mode; if (mode === "year") expYear = selectedYearMonth().year; } state.tab = "expenses"; render(); },
     setHideAmounts: setHideAmounts,
     togglePrivacy: togglePrivacy,
     parseReceiptText: L.parseReceiptText,
