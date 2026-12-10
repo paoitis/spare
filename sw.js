@@ -1,5 +1,5 @@
 /* Spare service worker: offline app shell + lazily cached receipt-reader (Tesseract) files. */
-const VERSION = "spare-web-v2";
+const VERSION = "spare-web-v3";
 const SHELL_CACHE = VERSION + "-shell";
 const OCR_CACHE = VERSION + "-ocr";
 
@@ -7,6 +7,7 @@ const SHELL = [
   "./",
   "./index.html",
   "./pwa.js",
+  "./taxes.js",
   "./manifest.webmanifest",
   "./icons/apple-touch-icon.png",
   "./icons/icon-192.png",
