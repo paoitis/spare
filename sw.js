@@ -1,5 +1,5 @@
 /* Spare service worker: offline app shell + lazily cached receipt-reader (Tesseract) files. */
-const VERSION = "spare-web-v3";
+const VERSION = "spare-web-v4";
 const SHELL_CACHE = VERSION + "-shell";
 const OCR_CACHE = VERSION + "-ocr";
 

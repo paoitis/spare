@@ -1520,6 +1520,55 @@ html { background: var(--bg); }
     return { deposits: all, salaries: salaries, benefits: benefits, combined: salaries + benefits };
   }
 
+  /* Savings taken from pay: never income, never spending. Amounts are per paycheque; "5%" means 5% of gross pay. */
+  function savingsAmount(v, gross) {
+    const t = String(v == null ? "" : v).trim();
+    if (!t) return 0;
+    if (/%$/.test(t)) return Math.max(0, (parseFloat(t) || 0) * (Number(gross) || 0) / 100);
+    return Math.max(0, parseFloat(t.replace(",", ".")) || 0);
+  }
+  function entrySavingsPerPay(e) {
+    if (!e || e.type === "benefit" || !e.savings) return null;
+    const s = e.savings;
+    const gross = Math.max(0, Number(s.gross) || 0);
+    const acct = s.erAccount === "dpsp" || s.erAccount === "tfsa" ? s.erAccount : "rrsp";
+    const out = { gross: gross, rrsp: savingsAmount(s.rrsp, gross), tfsa: savingsAmount(s.tfsa, gross), employer: savingsAmount(s.employer, gross), erAccount: acct, takeHome: Number(e.amount) || 0, rrspTaxSaved: Math.max(0, Number(s.rrspTaxSavedPerPay) || 0) };
+    if (!(out.rrsp || out.tfsa || out.employer || out.gross)) return null;
+    return out;
+  }
+  function emptySavingsTotals() {
+    return { accounts: { rrsp: { employee: 0, employer: 0 }, tfsa: { employee: 0, employer: 0 }, dpsp: { employee: 0, employer: 0 } }, employee: 0, employer: 0, total: 0, gross: 0, takeHome: 0, grossKnown: 0, rrspTaxSaved: 0, contributions: [] };
+  }
+  function addSavingsTotals(a, b) {
+    ["rrsp", "tfsa", "dpsp"].forEach(function (k) { a.accounts[k].employee += b.accounts[k].employee; a.accounts[k].employer += b.accounts[k].employer; });
+    a.employee += b.employee; a.employer += b.employer; a.total += b.total; a.gross += b.gross; a.takeHome += b.takeHome; a.grossKnown += b.grossKnown; a.rrspTaxSaved += b.rrspTaxSaved;
+    a.contributions = a.contributions.concat(b.contributions);
+    return a;
+  }
+  // Contributions land on the actual pay dates of salary entries (same schedule as depositsInMonth). uptoISO limits to dates on or before it.
+  function savingsSummary(entries, year, month, uptoISO) {
+    const out = emptySavingsTotals();
+    (entries || []).forEach(function (e) {
+      const sv = entrySavingsPerPay(e);
+      if (!sv) return;
+      depositsInMonth(e, year, month).forEach(function (d) {
+        if (uptoISO && d.date > uptoISO) return;
+        out.accounts.rrsp.employee += sv.rrsp; out.accounts.tfsa.employee += sv.tfsa; out.accounts[sv.erAccount].employer += sv.employer;
+        out.employee += sv.rrsp + sv.tfsa; out.employer += sv.employer; out.total += sv.rrsp + sv.tfsa + sv.employer;
+        out.rrspTaxSaved += sv.rrspTaxSaved;
+        if (sv.gross) { out.gross += sv.gross; out.takeHome += sv.takeHome; out.grossKnown += 1; }
+        out.contributions.push({ date: d.date, name: e.name, rrsp: sv.rrsp, tfsa: sv.tfsa, employer: sv.employer, erAccount: sv.erAccount });
+      });
+    });
+    return out;
+  }
+  function savingsYear(entries, year, uptoISO) {
+    const out = emptySavingsTotals();
+    for (let m = 0; m < 12; m++) addSavingsTotals(out, savingsSummary(entries, year, m, uptoISO));
+    return out;
+  }
+  function savingsRate(t) { return t && t.gross > 0 ? t.total / t.gross : 0; }
+
   function parseYearMonth(ym) {
     const p = String(ym || "").split("-");
     return { year: Number(p[0]), month: Number(p[1]) - 1 };
@@ -2145,7 +2194,9 @@ html { background: var(--bg); }
     }, 0);
     const fixed = fixedMonthTotal(data.fixedExpenses || [], year, month);
     const hidden = !!(data.hideAmounts || data.hideOnOpen);
+    const sav = savingsSummary(data.income || [], year, month);
     return {
+      saved: sav.total, savedEmployee: sav.employee, savedEmployer: sav.employer,
       id: profile.id,
       name: profile.name,
       currency: profile.currency || "CAD",
@@ -2162,7 +2213,8 @@ html { background: var(--bg); }
     const byCurrency = {};
     rows.forEach(function (r) {
       const c = r.currency || "CAD";
-      if (!byCurrency[c]) byCurrency[c] = { currency: c, locale: r.locale || "en-CA", income: 0, spending: 0, leftover: 0, hidden: false, count: 0 };
+      if (!byCurrency[c]) byCurrency[c] = { currency: c, locale: r.locale || "en-CA", income: 0, spending: 0, leftover: 0, saved: 0, hidden: false, count: 0 };
+      byCurrency[c].saved += r.saved || 0;
       byCurrency[c].count += 1;
       byCurrency[c].income += r.income;
       byCurrency[c].spending += r.spending;
@@ -2243,6 +2295,13 @@ html { background: var(--bg); }
     });
     (d.income || []).forEach(function (i) {
       lines.push(["Income", i.name, i.amount, i.frequency, i.nextPayment, i.type || ""].map(csvEscape).join(","));
+    });
+    (d.income || []).forEach(function (i) {
+      const sv = entrySavingsPerPay(i);
+      if (!sv) return;
+      if (sv.rrsp) lines.push(["Savings", i.name + " - RRSP (employee)", sv.rrsp.toFixed(2), i.frequency, i.nextPayment, "per paycheque"].map(csvEscape).join(","));
+      if (sv.tfsa) lines.push(["Savings", i.name + " - TFSA (employee)", sv.tfsa.toFixed(2), i.frequency, i.nextPayment, "per paycheque"].map(csvEscape).join(","));
+      if (sv.employer) lines.push(["Savings", i.name + " - Employer match (" + sv.erAccount.toUpperCase() + ")", sv.employer.toFixed(2), i.frequency, i.nextPayment, "per paycheque"].map(csvEscape).join(","));
     });
     (d.fixedExpenses || []).forEach(function (f) {
       lines.push(["Fixed expense", f.name, f.amount, f.frequency, f.nextDue, f.category || ""].map(csvEscape).join(","));
@@ -2491,6 +2550,7 @@ html { background: var(--bg); }
     monthlyIncomeAmount: monthlyIncomeAmount,
     depositsInMonth: depositsInMonth,
     depositsSummary: depositsSummary,
+    savingsAmount: savingsAmount, entrySavingsPerPay: entrySavingsPerPay, savingsSummary: savingsSummary, savingsYear: savingsYear, savingsRate: savingsRate,
     parseYearMonth: parseYearMonth,
     yearMonthOf: yearMonthOf,
     shiftYearMonth: shiftYearMonth,
@@ -3112,7 +3172,7 @@ html { background: var(--bg); }
     html += sum.rows.map(function (r) {
       const hide = viewerHidden || r.hidden;
       return '<div class="hh-row"><span><div class="title" style="font-size:16px">' + esc(r.name) + '</div><div class="sub">' + esc(r.currency) + (r.hidden ? " · amounts hidden" : "") + "</div></span>" +
-        '<span class="tabular" style="text-align:right"><div>' + esc(moneyFor(r.leftover, hide, r.locale, r.currency)) + '</div><div class="sub">left over</div></span></div>';
+        '<span class="tabular" style="text-align:right"><div>' + esc(moneyFor(r.leftover, hide, r.locale, r.currency)) + '</div><div class="sub">left over' + (r.saved ? " · saved " + esc(moneyFor(r.saved, hide, r.locale, r.currency)) : "") + '</div></span></div>';
     }).join("");
     html += '<div class="hh-row" style="font-weight:650"><span>Per currency</span><span></span></div>';
     html += sum.byCurrency.map(function (c) {
@@ -3396,7 +3456,7 @@ html { background: var(--bg); }
   }
 
   function barTabFor(tab) {
-    if (tab === "income" || tab === "deals" || tab === "more" || tab === "premium" || tab === "bonuses" || tab === "taxes") return "more";
+    if (tab === "income" || tab === "deals" || tab === "more" || tab === "premium" || tab === "bonuses" || tab === "taxes" || tab === "savings") return "more";
     return tab;
   }
 
@@ -3417,6 +3477,7 @@ html { background: var(--bg); }
     else if (tab === "premium") renderPremium(root);
     else if (tab === "bonuses") renderBonuses(root);
     else if (tab === "taxes") renderTaxes(root);
+    else if (tab === "savings") renderSavings(root);
     else renderMore(root);
     updatePrivacyButton();
     updateAvatar();
@@ -3516,6 +3577,7 @@ html { background: var(--bg); }
           '<div class="br"><span class="k">Grocery list (est. monthly)</span><span class="v tabular">' + esc(money(groceryMonthly)) + "</span></div>" +
         "</div>" +
       "</section>" +
+      payBreakdownHtml(ymH) +
       '<h2 class="group-title">Fixed vs. variable</h2>' +
       fixedVsVariableCardHtml({ fixed: fixed, variable: exp, subs: subs, total: spending }, "This month's budget") +
       (nextBills.length ? '<h2 class="group-title">Next bills due</h2><div class="group" id="home-bills">' + nextBills.map(function (u) {
@@ -3928,42 +3990,115 @@ html { background: var(--bg); }
     return '<div class="tax-disclaimer"><b>' + esc(TX.disclaimer) + "</b> Figures come from official government sources for the 2026 tax year or the July 2026 – June 2027 benefit year:" +
       '<div class="tax-srcs">' + keys.map(taxSrcLink).join("") + "</div></div>";
   }
-  function renderTaxIncome(t) {
-    const r = TX.canadaTakeHome({ pay: t.pay, frequency: t.frequency, prov: t.prov, rrsp: t.rrsp, rpp: t.rpp, union: t.union });
+  function selField(id, label, value, options) {
+    return '<label class="tax-field"><span class="tf-label">' + esc(label) + '</span><select class="field" data-tax="' + id + '">' +
+      options.map(function (o) { return '<option value="' + o[0] + '"' + (String(value || options[0][0]) === o[0] ? " selected" : "") + ">" + esc(o[1]) + "</option>"; }).join("") + "</select></label>";
+  }
+  function taxContrib(t) {
+    return { rrspMode: t.rrspMode, rrspValue: t.rrspValue, tfsaMode: t.tfsaMode, tfsaValue: t.tfsaValue, erType: t.erType, erMatchPct: t.erMatchPct, erMatchCap: t.erMatchCap,
+      erMatchOn: t.erMatchOn, erValue: t.erValue, erAccount: t.erAccount, erWithdrawable: t.erWithdrawable !== "0" };
+  }
+  function caTakeHome(t) { return TX.canadaTakeHome({ pay: t.pay, frequency: t.frequency, prov: t.prov, rrsp: t.rrsp, rpp: t.rpp, union: t.union, contrib: taxContrib(t) }); }
+  function freqButtons(t) {
     const freqs = ["weekly", "bi-weekly", "semi-monthly", "monthly", "yearly"];
-    const qc = t.prov === "QC";
+    return '<div class="tax-field"><span class="tf-label">How often you are paid</span><div class="freq-grid" id="tax-freq">' + freqs.map(function (f) {
+      return '<button type="button" data-tax-freq="' + f + '" class="' + (t.frequency === f ? "on" : "") + '">' + (f === "yearly" ? "Yearly" : freqLabel(f)) + "</button>"; }).join("") + "</div></div>";
+  }
+  function contribCardHtml(t) {
+    const modes = [["amount", "Amount per paycheque"], ["pct", "% of gross pay"]];
+    const er = t.erType || "none";
+    return '<div class="card tax-card" id="tax-contrib"><h3 class="card-title">Savings taken from pay</h3>' +
+      '<div class="tax-two">' + selField("rrspMode", "RRSP (group RRSP)", t.rrspMode, modes) + taxField("rrspValue", t.rrspMode === "pct" ? "RRSP %" : "RRSP per paycheque", "", t.rrspValue) + "</div>" +
+      '<div class="tax-two">' + selField("tfsaMode", "TFSA", t.tfsaMode, modes) + taxField("tfsaValue", t.tfsaMode === "pct" ? "TFSA %" : "TFSA per paycheque", "", t.tfsaValue) + "</div>" +
+      selField("erType", "Employer contribution", er, [["none", "None"], ["match", "Matches my contribution"], ["flat", "Flat amount per paycheque"], ["pct", "% of gross pay"]]) +
+      (er === "match" ? '<div class="tax-two">' + taxField("erMatchPct", "Match % of what I put in", "", t.erMatchPct, { placeholder: "e.g. 50" }) + taxField("erMatchCap", "Up to % of salary", "", t.erMatchCap, { placeholder: "e.g. 6" }) + "</div>" +
+        selField("erMatchOn", "Matches contributions to", t.erMatchOn, [["rrsp", "RRSP"], ["tfsa", "TFSA"], ["both", "RRSP + TFSA"]]) : "") +
+      (er === "flat" || er === "pct" ? taxField("erValue", er === "pct" ? "Employer % of gross" : "Employer amount per paycheque", "", t.erValue) : "") +
+      (er !== "none" ? selField("erAccount", "Employer money goes to", t.erAccount, [["rrsp", "Group RRSP"], ["dpsp", "DPSP"], ["tfsa", "TFSA"]]) : "") +
+      (er !== "none" && (t.erAccount || "rrsp") === "rrsp" ? selField("erWithdrawable", "Can you withdraw the employer's RRSP money while employed?", t.erWithdrawable, [["1", "Yes (cash benefit: CPP and EI apply)"], ["0", "No (non-cash: CPP only, no EI)"]]) : "") +
+      '<p class="hint" style="text-align:left">Payroll RRSP lowers income tax withheld, not CPP or EI. TFSA comes from after-tax pay. Employer RRSP or TFSA money is a taxable benefit; employer DPSP money is not (it shows as a pension adjustment in T4 box 52).</p>' +
+      "</div>";
+  }
+  function renderTaxIncome(t) {
+    if (state.country === "PH") return renderTaxIncomePH(t);
+    const r = caTakeHome(t);
+    const sv = r.savings;
+    const per = function (y) { return money(y / r.periods) + " / " + money(y / 12) + " / " + money(y); };
+    const L26 = TX.SAVINGS_LIMITS;
     return '<div class="card tax-card"><h3 class="card-title">Your pay</h3>' +
         taxField("pay", "Gross pay per paycheque", "Pay stub · yearly total = T4 box 14", t.pay, { placeholder: "e.g. 2500" }) +
-        '<div class="tax-field"><span class="tf-label">How often you are paid</span><div class="freq-grid" id="tax-freq">' + freqs.map(function (f) {
-          return '<button type="button" data-tax-freq="' + f + '" class="' + (t.frequency === f ? "on" : "") + '">' + (f === "yearly" ? "Yearly" : freqLabel(f)) + "</button>"; }).join("") + "</div></div>" +
-        provSelect(t) +
+        freqButtons(t) + provSelect(t) +
         '<h3 class="card-title" style="margin-top:14px">Optional deductions (per year)</h3>' +
-        taxField("rrsp", "RRSP contributions", "RRSP receipts → T1 line 20800", t.rrsp) +
+        taxField("rrsp", "Other RRSP contributions (outside payroll)", "RRSP receipts → T1 line 20800", t.rrsp) +
         taxField("rpp", "Pension plan (RPP) contributions", "T4 box 20 → line 20700", t.rpp) +
         taxField("union", "Union dues", "T4 box 44 → line 21200", t.union) +
-      "</div>" +
-      '<div class="card exp-total" id="tax-result"><div class="k">Estimated take-home' + (qc ? " (before Quebec income tax)" : "") + '</div><div class="v tabular">' + esc(money(r.perPeriod)) + '</div><div class="s">per paycheque · ' + esc(money(r.perMonth)) + " a month · " + esc(money(r.net)) + " a year</div></div>" +
+      "</div>" + contribCardHtml(t) +
+      '<div class="card exp-total" id="tax-result"><div class="k">Estimated take-home after taxes and savings</div><div class="v tabular">' + esc(money(r.perPeriod)) + '</div><div class="s">per paycheque · ' + esc(money(r.perMonth)) + " a month · " + esc(money(r.net)) + " a year</div></div>" +
+      (sv.total > 0 ? '<div class="card tax-card" id="tax-savings"><h3 class="card-title">Your savings from pay (paycheque / month / year)</h3>' +
+        (sv.eeRrsp ? taxRow("RRSP (you)", per(sv.eeRrsp)) : "") + (sv.eeTfsa ? taxRow("TFSA (you)", per(sv.eeTfsa)) : "") +
+        (sv.employer ? taxRow("Employer match (" + sv.erAccount.toUpperCase() + ")", per(sv.employer)) : "") +
+        taxRow("Total saved a year, including the employer's part", money(sv.total), true) +
+        taxRow("Income tax saved by your RRSP contributions", money(sv.rrspTaxSaved)) +
+        taxRow("Savings rate (all contributions ÷ gross)", pct(r.savingsRate)) + "</div>" : "") +
       '<div class="card tax-card" id="tax-breakdown"><h3 class="card-title">Where your pay goes (year)</h3>' +
         taxRow("Gross pay (T4 box 14 → line 10100)", money(r.gross)) +
         taxRow("Taxable income (≈ line 26000)", money(r.taxable)) +
         taxRow("Federal income tax", money(r.federal)) +
         taxRow((TX.PROV[t.prov] || {}).name + " income tax", r.provincialAvailable ? money(r.provincial) : "Not available yet") +
-        taxRow((qc ? "QPP" : "CPP") + " (T4 box " + (qc ? "17" : "16") + ")", money(r.cpp)) +
-        taxRow((qc ? "QPP2" : "CPP2") + " (T4 box " + (qc ? "17A" : "16A") + ")", money(r.cpp2)) +
+        taxRow((t.prov === "QC" ? "QPP" : "CPP") + " (T4 box " + (t.prov === "QC" ? "17" : "16") + ")", money(r.cpp)) +
+        taxRow((t.prov === "QC" ? "QPP2" : "CPP2") + " (T4 box " + (t.prov === "QC" ? "17A" : "16A") + ")", money(r.cpp2)) +
         taxRow("EI premiums (T4 box 18)", money(r.ei)) +
-        (qc ? taxRow("QPIP premiums (T4 box 55)", money(r.qpip)) : "") +
+        (t.prov === "QC" ? taxRow("QPIP premiums (T4 box 55)", money(r.qpip)) : "") +
         (r.rpp ? taxRow("Pension (T4 box 20)", money(r.rpp)) : "") +
         (r.union ? taxRow("Union dues (T4 box 44)", money(r.union)) : "") +
-        (r.rrsp ? taxRow("RRSP (line 20800)", money(r.rrsp)) : "") +
+        (r.rrsp ? taxRow("Other RRSP (line 20800)", money(r.rrsp)) : "") +
+        (sv.employee ? taxRow("Saved from your pay (RRSP + TFSA)", money(sv.employee)) : "") +
         taxRow("Total income tax (compare with T4 box 22 → line 43700)", money(r.federal + (r.provincial || 0)), true) +
         taxRow("Average tax rate", pct(r.averageRate)) +
         taxRow("Marginal tax rate (next $100)", pct(r.marginalRate)) +
-        (qc ? '<p class="hint" style="text-align:left">Quebec provincial income tax is set by Revenu Québec and is not available yet in Spare. Federal tax includes the 16.5% Quebec abatement.</p>' : "") +
+        (t.prov === "QC" ? '<p class="hint" style="text-align:left">Quebec tax uses Revenu Québec\'s 2026 brackets (14%, 19%, 24%, 25.75%) and the $18,952 basic personal amount. Other Quebec credits and the deduction for workers (up to $1,450) are not included. Federal tax includes the 16.5% Quebec abatement.</p>' : "") +
         '<button type="button" class="primary tax-add" id="btn-tax-to-income"' + (r.net > 0 ? "" : " disabled") + ">Use as my income in Spare</button>" +
       "</div>" +
-      disclaimerHtml(["t4127jan", "t4127jul", "t4127csv", "cpp", "ei", "qpip", "t4"]);
+      '<div class="card tax-card" id="room-note"><div class="muted">Room limits: for 2026 the RRSP dollar limit is ' + esc(money(L26.rrspDollar2026)) + " (your own limit is 18% of last year's earned income up to that, minus any pension adjustment) and the TFSA dollar limit is " + esc(money(L26.tfsa2026)) + ". Check your own room in your CRA account.</div>" +
+        '<div class="tax-srcs">' + ["limits", "rrspRoom", "tfsaRoom"].map(taxSrcLink).join("") + "</div></div>" +
+      disclaimerHtml(["t4127jan", "t4127jul", "t4127csv", "cpp", "ei", "qpip", "t4", "rq", "rqEmp", "qcParams", "craSave", "t4130", "ita6"]);
+  }
+  function renderTaxIncomePH(t) {
+    const r = TX.phTakeHome({ pay: t.pay, frequency: t.frequency || "semi-monthly", bonus: t.bonus });
+    return '<div class="card tax-card"><h3 class="card-title">Your pay</h3>' +
+        taxField("pay", "Gross pay per payday", "BIR Form 2316: not mapped yet", t.pay, { placeholder: "e.g. 15000" }) +
+        freqButtons(t) +
+        taxField("bonus", "13th month pay and other benefits (per year)", "First ₱90,000 is non-taxable", t.bonus) +
+      "</div>" +
+      '<div class="card exp-total" id="tax-result"><div class="k">Estimated take-home</div><div class="v tabular">' + esc(money(r.perPeriod)) + '</div><div class="s">per payday · ' + esc(money(r.perMonth)) + " a month · " + esc(money(r.net)) + " a year incl. 13th month</div></div>" +
+      '<div class="card tax-card" id="ph-contrib"><h3 class="card-title">Mandatory contributions (per month)</h3>' +
+        taxRow("SSS (monthly salary credit " + money(r.sss.msc) + ")", money(r.sss.employee)) +
+        taxRow("PhilHealth (5%, half paid by you)", money(r.philhealth.employee)) +
+        taxRow("Pag-IBIG", money(r.pagibig.employee)) +
+        taxRow("Your total per month", money(r.contributionsMonthly), true) +
+        taxRow("Employer pays on top (SSS incl. EC, PhilHealth, Pag-IBIG)", money(r.employerMonthly)) +
+      "</div>" +
+      '<div class="card tax-card" id="tax-breakdown"><h3 class="card-title">Income tax (year)</h3>' +
+        taxRow("Gross pay", money(r.gross)) +
+        taxRow("Less your SSS, PhilHealth and Pag-IBIG", money(r.contributionsYear)) +
+        taxRow("Taxable compensation", money(r.taxable)) +
+        taxRow("Income tax (TRAIN table, 2023 onwards)", money(r.incomeTax), true) +
+        taxRow("Average tax rate", pct(r.averageRate)) +
+        taxRow("Marginal tax rate", pct(r.marginalRate)) +
+        '<button type="button" class="primary tax-add" id="btn-tax-to-income"' + (r.net > 0 ? "" : " disabled") + ">Use as my income in Spare</button>" +
+      "</div>" +
+      disclaimerHtml(["birRR8", "birRR11", "sss", "sssPay", "phic", "phic25", "pagibig"]);
   }
   function renderTaxSales(t) {
+    if (state.country === "PH") {
+      const price = Number(t.price) || 0, rate = TX.PH_VAT.rate;
+      return '<div class="card tax-card" id="sales-helper"><h3 class="card-title">Price helper · Philippines VAT ' + rate + "%</h3>" +
+        taxField("price", "Amount", "", t.price, { placeholder: "e.g. 1000" }) +
+        taxRow("Add VAT to price", money(TX.addTax(price, rate)), true) +
+        taxRow("Remove VAT from price (price before VAT)", money(TX.removeTax(price, rate)), true) +
+        taxRow("VAT portion of a VAT-inclusive price", money(price - TX.removeTax(price, rate))) + "</div>" +
+        disclaimerHtml(["birRR13"]);
+    }
     const rows = Object.keys(TX.SALES_CA).map(function (k) {
       const s = TX.SALES_CA[k];
       const parts = s.hst != null ? "HST " + s.hst + "%" : "GST " + s.gst + "%" + (s.pst ? " + " + (s.pstName || "PST") + " " + s.pst + "%" : "");
@@ -3978,10 +4113,24 @@ html { background: var(--bg); }
         taxRow("Tax portion of a tax-included price", money(price - TX.removeTax(price, rate))) +
       "</div>" +
       '<h2 class="group-title">Sales tax by province and territory</h2><div class="group" id="sales-table">' + rows + "</div>" +
-      '<div class="card tax-card"><div class="muted">Other countries: not available yet. VAT/GST rates are added only after they are checked against an official government page.</div></div>' +
+      '<div class="card tax-card"><div class="muted">Philippines: 12% VAT (switch to a Philippine profile). Other countries: not available yet.</div></div>' +
       disclaimerHtml(["gst"]);
   }
+  function benefitRowHtml(b) {
+    const amt = b.annual != null ? money(b.annual) + "/yr" : (b.upTo ? "up to " + money(b.upTo) + "/yr" : "—");
+    return '<div class="row benefit-row"><span class="grow"><div class="title">' + esc(b.name) + '</div><div class="sub"><b class="elig">' + esc(b.eligible) + "</b>" +
+      (b.perPayment ? " · " + esc(money(b.perPayment)) + " per payment" : "") + (b.schedule ? " · " + esc(b.schedule) : "") + "</div>" +
+      (b.criteria ? '<div class="sub note">' + esc(b.criteria) + "</div>" : "") +
+      (b.note ? '<div class="sub note">' + esc(b.note) + "</div>" : "") + '<div class="sub">' + taxSrcLink(b.src) + "</div></span>" +
+      '<span class="meta"><div class="amount tabular">' + esc(amt) + "</div></span></div>";
+  }
   function renderTaxBenefits(t) {
+    if (state.country === "PH") {
+      const b = TX.ph4ps({ kids: t.kids, pregnant: t.pregnant });
+      return '<div class="card tax-card"><h3 class="card-title">Your household</h3>' + taxField("kids", "Children aged 0 to 18", "", t.kids) +
+        selField("pregnant", "Pregnant household member", t.pregnant, [["0", "No"], ["1", "Yes"]]) + "</div>" +
+        '<div class="group" id="benefit-results">' + benefitRowHtml(b) + "</div>" + disclaimerHtml(["dswd4ps"]);
+    }
     const list = TX.canadaBenefits({ prov: t.prov, afni: t.afni, married: t.married === "1", under6: Number(t.under6) || 0, age6to17: Number(t.age6to17) || 0, working: t.working });
     return '<div class="card tax-card"><h3 class="card-title">Your family</h3>' +
         taxField("afni", "Adjusted family net income", "T1 line 23600 (yours + spouse's)", t.afni, { placeholder: "e.g. 55000" }) +
@@ -3990,46 +4139,119 @@ html { background: var(--bg); }
         '<div class="tax-two">' + taxField("under6", "Children under 6", "", t.under6) + taxField("age6to17", "Children 6 to 17", "", t.age6to17) + "</div>" +
         provSelect(t) +
       "</div>" +
-      '<div class="group" id="benefit-results">' + list.map(function (b) {
-        const amt = b.annual != null ? money(b.annual) + "/yr" : (b.upTo ? "up to " + money(b.upTo) + "/yr" : "—");
-        return '<div class="row benefit-row"><span class="grow"><div class="title">' + esc(b.name) + '</div><div class="sub"><b class="elig">' + esc(b.eligible) + "</b>" +
-          (b.perPayment ? " · " + esc(money(b.perPayment)) + " per payment" : "") + " · " + esc(b.schedule) + "</div>" +
-          (b.note ? '<div class="sub note">' + esc(b.note) + "</div>" : "") + '<div class="sub">' + taxSrcLink(b.src) + "</div></span>" +
-          '<span class="meta"><div class="amount tabular">' + esc(amt) + "</div></span></div>";
-      }).join("") + "</div>" +
+      '<div class="group" id="benefit-results">' + list.map(benefitRowHtml).join("") + "</div>" +
       '<button type="button" class="primary tax-add" id="btn-benefits-to-income">Add these benefits to my income</button>' +
       '<p class="hint" style="text-align:left">Benefits paid from July 2026 to June 2027 are based on your 2025 return. Adds monthly or quarterly entries in Income for benefits with an exact estimate.</p>' +
-      disclaimerHtml(["ccb", "t4114", "cgeb", "cgebChart", "rc4210", "index", "ita", "acfb", "l23600"]);
+      disclaimerHtml(["ccb", "t4114", "cgeb", "cgebChart", "rc4210", "index", "ita", "acfb", "craAB", "craBC", "l23600"]);
   }
   function renderTaxSlips(t) {
-    const r = TX.canadaTakeHome({ pay: t.pay, frequency: t.frequency, prov: t.prov, rrsp: t.rrsp, rpp: t.rpp, union: t.union });
-    const val = { "14": r.gross, "16": t.prov === "QC" ? null : r.cpp, "16A": t.prov === "QC" ? null : r.cpp2, "17": t.prov === "QC" ? r.cpp : null, "18": r.ei, "20": r.rpp || null, "22": r.federal + (r.provincial || 0), "44": r.union || null, "55": t.prov === "QC" ? r.qpip : null };
+    if (state.country === "PH") {
+      return '<div class="card tax-card" id="ph-2316"><h3 class="card-title">BIR Form 2316</h3><div class="muted">Not available yet: ' + esc(TX.COVERAGE.PH.slipsReason) + "</div></div>" + disclaimerHtml(["birRR11"]);
+    }
+    const r = caTakeHome(t);
+    const qc = t.prov === "QC";
+    const val = { "14": r.gross, "16": qc ? null : r.cpp, "16A": qc ? null : r.cpp2, "17": qc ? r.cpp : null, "18": r.ei, "20": r.rpp || null, "22": r.federal + (r.provincial || 0), "44": r.union || null, "52": r.savings.erDpsp || null, "55": qc ? r.qpip : null };
+    const simple = function (title, id, rows, src) {
+      return '<h2 class="group-title">' + esc(title) + '</h2><div class="t4-table" id="' + id + '"><div class="t4-head"><span>Box</span><span>What it is</span><span></span><span>Goes to</span></div>' +
+        rows.map(function (b) { return '<div class="t4-r"><span class="t4-box">' + esc(b.box) + "</span><span><b>" + esc(b.label) + "</b></span><span></span>" + '<span class="t4-line">' + (b.line ? "Line " + esc(b.line) : "—") + "</span></div>"; }).join("") +
+        '</div><div class="tax-srcs">' + taxSrcLink(src) + "</div>";
+    };
     return '<p class="presets-intro">From your T4: copy each box from your slip. Values shown are Spare\'s estimates from the Income Tax tab, so you can compare them with your real slip.</p>' +
       '<div class="t4-table" id="t4-table"><div class="t4-head"><span>Box</span><span>What it is</span><span>Estimate</span><span>Goes to</span></div>' +
       TX.T4_BOXES.map(function (b) {
         const v = val[b.box];
         return '<div class="t4-r"><span class="t4-box">' + esc(b.box) + '</span><span><b>' + esc(b.label) + '</b><em>' + esc(b.use) + '</em></span><span class="tabular">' + (v != null ? esc(money(v)) : "—") + '</span><span class="t4-line">' + (b.line === "-" ? "—" : "Line " + esc(b.line)) + "</span></div>";
       }).join("") + "</div>" +
+      simple("T4A slip (pension and other income)", "t4a-table", TX.T4A_BOXES, "t4a") +
+      simple("T5 slip (investment income)", "t5-table", TX.T5_BOXES, "t4015") +
+      '<div class="card tax-card" id="rrsp-receipts"><h3 class="card-title">RRSP contribution receipts</h3><div class="muted">' + esc(TX.RRSP_RECEIPT.text) + '</div><div class="tax-srcs">' + taxSrcLink("l20800") + taxSrcLink("rrspRoom") + "</div></div>" +
       '<h2 class="group-title">Tax return (T1) lines used by Spare</h2><div class="group">' + TX.T1_LINES.map(function (l) {
         return '<div class="row"><span class="glyph" style="background:#5856D6;font-size:11px">' + esc(l.line.slice(0, 3)) + '</span><span class="grow"><div class="title">Line ' + esc(l.line) + '</div><div class="sub">' + esc(l.label) + '</div><div class="sub">' + taxSrcLink(l.src) + "</div></span></div>";
       }).join("") + "</div>" +
-      '<div class="card tax-card"><div class="muted">T4A, T5 and Philippine BIR Form 2316 box mappings: not available yet (their official pages could not be verified this session).</div></div>' +
-      disclaimerHtml(["t4", "l10100", "l20800", "l23600", "l26000", "l43700"]);
+      disclaimerHtml(["t4", "t4a", "t4015", "t1form", "l10100", "l20800", "l23600", "l26000", "l43700"]);
   }
   function renderTaxes(root) {
     setNav("Taxes", "");
     const t = taxIn();
-    const seg = '<div class="seg exp-seg" id="tax-seg">' + [["income", "Income Tax"], ["sales", "Sales Tax"], ["benefits", "Benefits"], ["slips", "T4"]].map(function (s) {
+    const ph = state.country === "PH";
+    if (ph && !state.taxInputs._phFreq) { t.frequency = "semi-monthly"; state.taxInputs._phFreq = "1"; }
+    const seg = '<div class="seg exp-seg" id="tax-seg">' + [["income", "Income Tax"], ["sales", ph ? "VAT" : "Sales Tax"], ["benefits", "Benefits"], ["slips", ph ? "2316" : "Slips"]].map(function (s) {
       return '<button type="button" data-tax-seg="' + s[0] + '" class="' + (taxSeg === s[0] ? "on" : "") + '">' + s[1] + "</button>"; }).join("") + "</div>";
-    if (state.country !== "CA") {
+    if (state.country !== "CA" && state.country !== "PH") {
       const cov = TX.COVERAGE[state.country];
       root.innerHTML = '<div class="empty" id="tax-na"><h3>Not available yet for ' + esc(L.countryByCode(state.country).name) + "</h3><p>" +
         esc(cov && cov.reason ? cov.reason : "Spare only shows tax and benefit figures that were checked against official government sources. This country has not been verified yet.") +
-        "</p><p>Canada is available now: switch to a Canadian profile to use it.</p></div>" + '<p class="hint">' + esc(TX.disclaimer) + "</p>";
+        "</p><p>Canada and the Philippines are available now.</p></div>" + '<p class="hint">' + esc(TX.disclaimer) + "</p>";
       return;
     }
     let body = taxSeg === "sales" ? renderTaxSales(t) : taxSeg === "benefits" ? renderTaxBenefits(t) : taxSeg === "slips" ? renderTaxSlips(t) : renderTaxIncome(t);
     root.innerHTML = seg + body;
+  }
+  /* ---- Savings (payroll RRSP / TFSA / DPSP) ---- */
+  function savingsFormHtml(i) {
+    const s = i.savings || {};
+    return '<details class="form-group" id="f-savings"' + (i.savings ? " open" : "") + '><summary style="font-weight:600;cursor:pointer">Savings taken from this pay (optional)</summary>' +
+      '<p class="hint" style="text-align:left">Amounts per paycheque, or a percentage like 5% of gross. These are savings: they are not income and not spending.</p>' +
+      '<label class="tax-field"><span class="tf-label">Gross pay per paycheque</span><input class="field" id="f-sgross" inputmode="decimal" value="' + esc(s.gross || "") + '" placeholder="e.g. 2500"></label>' +
+      '<label class="tax-field"><span class="tf-label">RRSP from your pay</span><input class="field" id="f-srrsp" value="' + esc(s.rrsp || "") + '" placeholder="e.g. 125 or 5%"></label>' +
+      '<label class="tax-field"><span class="tf-label">TFSA from your pay</span><input class="field" id="f-stfsa" value="' + esc(s.tfsa || "") + '" placeholder="e.g. 50"></label>' +
+      '<label class="tax-field"><span class="tf-label">Employer match per paycheque</span><input class="field" id="f-semp" value="' + esc(s.employer || "") + '" placeholder="e.g. 62.50 or 2.5%"></label>' +
+      '<label class="tax-field"><span class="tf-label">Employer match goes to</span><select class="field" id="f-sacct">' + [["rrsp", "Group RRSP"], ["dpsp", "DPSP"], ["tfsa", "TFSA"]].map(function (o) { return '<option value="' + o[0] + '"' + ((s.erAccount || "rrsp") === o[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select></label>" +
+      "</details>";
+  }
+  function readSavingsForm() {
+    const g = function (id) { const el = document.getElementById(id); return el ? String(el.value || "").trim() : ""; };
+    const out = { gross: g("f-sgross"), rrsp: g("f-srrsp"), tfsa: g("f-stfsa"), employer: g("f-semp"), erAccount: g("f-sacct") || "rrsp" };
+    if (!out.gross && !out.rrsp && !out.tfsa && !out.employer) return null;
+    const ex = sheetContext && sheetContext.id ? state.income.find(function (i) { return i.id === sheetContext.id; }) : null;
+    if (ex && ex.savings && ex.savings.rrspTaxSavedPerPay && ex.savings.rrsp === out.rrsp && ex.savings.gross === out.gross) out.rrspTaxSavedPerPay = ex.savings.rrspTaxSavedPerPay;
+    return out;
+  }
+  function payBreakdownHtml(ym) {
+    const sv = L.savingsSummary(state.income, ym.year, ym.month);
+    if (!sv.grossKnown && !sv.total) return "";
+    const taxes = Math.max(0, sv.gross - sv.employee - sv.takeHome);
+    const step = function (k, v, cls) { return '<div class="br' + (cls ? " " + cls : "") + '"><span class="k">' + esc(k) + '</span><span class="v tabular">' + esc(v) + "</span></div>"; };
+    return '<h2 class="group-title">Pay breakdown</h2><section class="card" id="home-pay-breakdown"><div class="breakdown">' +
+      (sv.grossKnown ? step("Gross pay", money(sv.gross)) + step("→ Taxes & payroll deductions", "− " + money(taxes)) : "") +
+      step("→ Saved from your pay (RRSP/TFSA)", "− " + money(sv.employee)) +
+      (sv.grossKnown ? step("→ Take-home", money(sv.takeHome), "total") : "") +
+      step("Employer match (not in take-home)", "+ " + money(sv.employer)) +
+      step("Savings rate (you + employer) ÷ gross", sv.gross > 0 ? pct(L.savingsRate(sv)) : "—") +
+      '</div><button type="button" class="link-btn" data-open-tab="savings" id="home-open-savings">See savings</button></section>';
+  }
+  function renderSavings(root) {
+    setNav("Savings", "");
+    const ym = selectedYearMonth();
+    const today = todayISO();
+    const month = L.savingsSummary(state.income, ym.year, ym.month);
+    const ytd = L.savingsYear(state.income, ym.year, today);
+    const year = L.savingsYear(state.income, ym.year);
+    const names = { rrsp: "RRSP", tfsa: "TFSA", dpsp: "DPSP" };
+    const acctRows = function (t) {
+      return ["rrsp", "tfsa", "dpsp"].filter(function (k) { return t.accounts[k].employee || t.accounts[k].employer; }).map(function (k) {
+        const a = t.accounts[k];
+        return '<div class="row"><span class="glyph" style="background:' + (k === "rrsp" ? "#34C759" : k === "tfsa" ? "#007AFF" : "#FF9500") + ';font-size:11px">' + names[k] + '</span><span class="grow"><div class="title">' + names[k] + "</div>" +
+          '<div class="sub">You ' + esc(money(a.employee)) + (a.employer ? " · Employer match " + esc(money(a.employer)) : "") + '</div></span><span class="meta"><div class="amount tabular">' + esc(money(a.employee + a.employer)) + "</div></span></div>";
+      }).join("");
+    };
+    if (!year.total) {
+      root.innerHTML = monthPickerHtml() + '<div class="empty" id="savings-empty"><h3>No savings from pay yet</h3><p>Add RRSP, TFSA or employer match amounts to a salary in Income, or use “Use as my income” in Taxes &amp; Benefits after setting up savings there. Savings are never counted as income or spending.</p></div>';
+      return;
+    }
+    root.innerHTML = monthPickerHtml() +
+      '<div class="card exp-total" id="savings-total"><div class="k">Saved from pay this month</div><div class="v tabular">' + esc(money(month.total)) + '</div><div class="s">You ' + esc(money(month.employee)) + " · Employer match " + esc(money(month.employer)) + "</div></div>" +
+      '<h2 class="group-title">This month by account</h2><div class="group" id="savings-accounts">' + (acctRows(month) || '<div class="row"><span class="grow muted">No pay dates this month.</span></div>') + "</div>" +
+      '<div class="card tax-card" id="savings-year"><h3 class="card-title">' + ym.year + "</h3>" +
+        taxRow("Year to date (you)", money(ytd.employee)) + taxRow("Year to date (employer match)", money(ytd.employer)) + taxRow("Year to date total", money(ytd.total), true) +
+        taxRow("Full year (you)", money(year.employee)) + taxRow("Full year (employer match)", money(year.employer)) + taxRow("Full year total", money(year.total), true) +
+        taxRow("Estimated income tax saved by RRSP (full year)", year.rrspTaxSaved ? money(year.rrspTaxSaved) : "Use the Taxes & Benefits calculator") +
+        taxRow("Savings rate (you + employer) ÷ gross", year.gross > 0 ? pct(L.savingsRate(year)) : "—") +
+      "</div>" +
+      '<h2 class="group-title">Contributions this month</h2><div class="group" id="savings-list">' + month.contributions.map(function (c) {
+        return '<div class="row"><span class="grow"><div class="title">' + esc(c.name) + '</div><div class="sub">' + esc(dateFmt.format(L.parseISODate(c.date))) + (c.rrsp ? " · RRSP " + esc(money(c.rrsp)) : "") + (c.tfsa ? " · TFSA " + esc(money(c.tfsa)) : "") + (c.employer ? " · Employer match (" + c.erAccount.toUpperCase() + ") " + esc(money(c.employer)) : "") + '</div></span><span class="meta"><div class="amount tabular">' + esc(money(c.rrsp + c.tfsa + c.employer)) + "</div></span></div>";
+      }).join("") + "</div>" +
+      '<p class="hint" style="text-align:left">Contributions are placed on each pay date. They are savings, so they are left out of Income and Spending. Check your RRSP and TFSA room in your CRA account.</p>';
   }
   function nextBenefitDate(kind) {
     const now = new Date();
@@ -4048,9 +4270,15 @@ html { background: var(--bg); }
   }
   function taxToIncome() {
     const t = taxIn();
-    const r = TX.canadaTakeHome({ pay: t.pay, frequency: t.frequency, prov: t.prov, rrsp: t.rrsp, rpp: t.rpp, union: t.union });
+    const ph = state.country === "PH";
+    const r = ph ? TX.phTakeHome({ pay: t.pay, frequency: t.frequency, bonus: t.bonus }) : caTakeHome(t);
     if (!(r.net > 0)) return;
     const entry = { name: "Take-home pay (estimate)", amount: r.perPeriod, frequency: t.frequency === "yearly" ? "yearly" : t.frequency, type: "salary", nextPayment: todayISO(), fromTaxCalc: true };
+    if (!ph && r.savings && (r.savings.total > 0 || r.gross > 0)) {
+      const sp = r.savings.perPeriod;
+      entry.savings = { gross: String(Number(t.pay) || 0), rrsp: sp.eeRrsp ? sp.eeRrsp.toFixed(2) : "", tfsa: sp.eeTfsa ? sp.eeTfsa.toFixed(2) : "", employer: sp.er ? sp.er.toFixed(2) : "", erAccount: r.savings.erAccount,
+        rrspTaxSavedPerPay: r.savings.rrspTaxSaved ? (r.savings.rrspTaxSaved / r.periods).toFixed(2) : "" };
+    } else if (ph) entry.savings = { gross: String(Number(t.pay) || 0), rrsp: "", tfsa: "", employer: "", erAccount: "rrsp" };
     const ex = state.income.find(function (i) { return i.fromTaxCalc; });
     if (ex) Object.assign(ex, entry); else state.income.push(Object.assign({ id: uid() }, entry));
     persist(); toastish("Added to Income as " + (isHidden() ? "your take-home pay" : money(r.perPeriod) + " " + freqLabel(entry.frequency).toLowerCase()) + ".");
@@ -4434,6 +4662,11 @@ html { background: var(--bg); }
           '<span class="grow"><div class="title">Income</div><div class="sub">Salaries, benefits, and deposit dates</div></span>' +
           '<svg class="chevron" width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 1l6 6-6 6"/></svg>' +
         "</button>" +
+        '<button type="button" class="row" data-open-tab="savings" id="more-savings">' +
+          '<span class="glyph" style="background:#34C759"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11a7 7 0 0 1 13-3h2v4l-2 1v3h-3v2h-3v-2H9v2H6v-3a7 7 0 0 1-1-4z"/></svg></span>' +
+          '<span class="grow"><div class="title">Savings</div><div class="sub">RRSP, TFSA and DPSP contributions from your pay</div></span>' +
+          '<svg class="chevron" width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 1l6 6-6 6"/></svg>' +
+        "</button>" +
         '<button type="button" class="row" data-open-tab="taxes" id="more-taxes">' +
           '<span class="glyph" style="background:#5856D6"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 7h6M9 11h6M9 15h3"/></svg></span>' +
           '<span class="grow"><div class="title">Taxes &amp; Benefits</div><div class="sub">Take-home pay, sales tax, benefits and T4 boxes</div></span>' +
@@ -4587,6 +4820,7 @@ html { background: var(--bg); }
           return '<button type="button" data-freq="' + f + '" class="' + (i.frequency === f ? "on" : "") + '">' + freqLabel(f) + "</button>";
         }).join("") +
       "</div></div>" +
+      (i.type !== "benefit" ? savingsFormHtml(i) : "") +
       '<div class="form-group"><label for="f-ipay">First or next payment date</label><input class="field" id="f-ipay" type="date" value="' + esc(i.nextPayment || "") + '"></div>' +
       (i._hint ? '<p class="hint">' + esc(i._hint) + "</p>" : '<p class="hint">This date is the start of the payment schedule. Deposits on or after it that fall in a month are counted, including a third payday in some bi-weekly months.</p>') +
       (item && item.id ? '<button type="button" class="destructive" id="btn-delete">Delete income</button>' : "");
@@ -4629,6 +4863,8 @@ html { background: var(--bg); }
     if (!(amount >= 0) || isNaN(amount)) return void toastish("Please enter the amount you receive. Presets do not fill this in.");
     if (!nextPayment) return void toastish("Please pick a first or next payment date.");
     const data = { name: name, amount: amount, frequency: frequency, type: type, nextPayment: nextPayment };
+    const sv = type === "benefit" ? null : readSavingsForm();
+    if (sv) data.savings = sv; else data.savings = undefined;
     if (sheetContext && sheetContext.benefitId) data.benefitId = sheetContext.benefitId;
     if (sheetContext && sheetContext.id) {
       state.income = state.income.map(function (i) {

@@ -24,6 +24,29 @@
     l23600: { label: "CRA - Line 23600 Net income", url: "https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/about-your-tax-return/tax-return/completing-a-tax-return/deductions-credits-expenses/line-23600-net-income.html", year: "2026" },
     l26000: { label: "CRA - Line 26000 Taxable income", url: "https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/about-your-tax-return/tax-return/completing-a-tax-return/deductions-credits-expenses/line-26000-taxable-income.html", year: "2026" },
     l43700: { label: "CRA - Line 43700 Total income tax deducted", url: "https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/about-your-tax-return/tax-return/completing-a-tax-return/deductions-credits-expenses/line-43700-total-income-tax-deducted.html", year: "2026" },
+    rq: { label: "Revenu Québec - Income tax rates (2026)", url: "https://www.revenuquebec.ca/en/citizens/income-tax-return/completing-your-income-tax-return/income-tax-rates/", year: "2026" },
+    rqEmp: { label: "Revenu Québec - Employers: Principal Changes for 2026 (basic personal amount, QPP, QPIP)", url: "https://www.revenuquebec.ca/en/businesses/source-deductions-and-employer-contributions/employers-principal-changes-for-2027/employers-principal-changes-for-2026-1/", year: "2026" },
+    qcParams: { label: "Finances Québec - Parameters of the Personal Income Tax System for 2026 (PDF)", url: "https://cdn-contenu.quebec.ca/cdn-contenu/adm/min/finances/publications-adm/parametres/AUTEN_IncomeTax2026.pdf", year: "2026" },
+    birRR8: { label: "BIR Revenue Regulations No. 8-2018, Sec. 3 - income tax table effective Jan 1, 2023 onwards (PDF)", url: "https://bir-cdn.bir.gov.ph/local/pdf/RR%20No.%208-2018.pdf", year: "2023 onwards (applies to 2026)" },
+    birRR11: { label: "BIR Revenue Regulations No. 11-2018 - withholding on compensation, Annex E (PDF)", url: "https://bir-cdn.bir.gov.ph/local/pdf/RR%20No.%2011-2018.pdf", year: "2023 onwards (applies to 2026)" },
+    birRR13: { label: "BIR Revenue Regulations No. 13-2018 - VAT under TRAIN, 12% (PDF)", url: "https://bir-cdn.bir.gov.ph/local/pdf/RR%20No.%2013-2018%20Corrected%20Copy.pdf", year: "2018 onwards (applies to 2026)" },
+    sss: { label: "SSS Circular No. 2024-006 - Schedule of SSS contributions effective January 2025 (PDF)", url: "https://www.sss.gov.ph/wp-content/uploads/2024/12/CI-2024-006-Publication.pdf", year: "Jan 2025 onwards (current in 2026)" },
+    sssPay: { label: "SSS - Pay contributions (15% of MSC: employer 10%, employee 5%)", url: "https://www.sss.gov.ph/pay-contribution/", year: "2025 onwards (current in 2026)" },
+    phic: { label: "PhilHealth Advisory No. 2026-0042 - premium 5% of monthly income", url: "https://www.philhealth.gov.ph/advisories/2026/PA2026-0042.pdf", year: "2026" },
+    phic25: { label: "PhilHealth Advisory No. 2025-0002 - 5%, income floor P10,000, ceiling P100,000, shared equally", url: "https://www.philhealth.gov.ph/advisories/2025/PA2025-0002.pdf", year: "2025 onwards" },
+    pagibig: { label: "DBM Circular Letter 2024-2 quoting Pag-IBIG Fund Circular No. 460 (max fund salary P10,000; 1%/2% employee, 2% employer)", url: "https://www.dbm.gov.ph/wp-content/uploads/Issuances/2024/Circular-Letter/CIRCULAR-LETTER-NO-2024-2-DATED-FEBRUARY-01-2024.pdf", year: "Feb 2024 onwards (current in 2026)" },
+    dswd4ps: { label: "DSWD - Pantawid Pamilyang Pilipino Program (4Ps), RA 11310", url: "https://pantawid.dswd.gov.ph/about/", year: "2026" },
+    t4a: { label: "CRA - T4A slip: Statement of Pension, Retirement, Annuity, and Other Income", url: "https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/about-your-tax-return/tax-return/completing-a-tax-return/tax-slips/understand-your-tax-slips/t4-slips/t4a-slip.html", year: "2026" },
+    t4015: { label: "CRA T4015 T5 Guide - Return of Investment Income 2026", url: "https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4015/t5-guide-return-investment-income.html", year: "2026" },
+    t1form: { label: "CRA T1 Income Tax and Benefit Return 5006-R (2025 form; the 2026 form is not out yet)", url: "https://www.canada.ca/content/dam/cra-arc/formspubs/pbg/5006-r/5006-r-25e.pdf", year: "2025" },
+    craBC: { label: "CRA - Province of British Columbia (BC family benefit, July 2026 - June 2027)", url: "https://www.canada.ca/en/revenue-agency/services/child-family-benefits/provincial-territorial-programs/province-british-columbia.html", year: "2026-27" },
+    craAB: { label: "CRA - Province of Alberta (ACFB thresholds)", url: "https://www.canada.ca/en/revenue-agency/services/child-family-benefits/provincial-territorial-programs/province-alberta.html", year: "2026-27" },
+    craSave: { label: "CRA - Benefits chart: contributions to savings and pension plans (group RRSP, TFSA)", url: "https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/payroll/benefits-allowances/benefits-allowances-chart/saving-pensions.html", year: "2026" },
+    t4130: { label: "CRA T4130 Employers' Guide - Taxable Benefits and Allowances (RRSP, TFSA)", url: "https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4130/employers-guide-taxable-benefits-allowances.html", year: "2026" },
+    ita6: { label: "Income Tax Act s. 6(1)(a)(i) - employer DPSP contributions are not an employment benefit", url: "https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-6.html", year: "2026" },
+    limits: { label: "CRA - MP, DB, RRSP, DPSP, ALDA, TFSA limits, YMPE and YAMPE", url: "https://www.canada.ca/en/revenue-agency/services/tax/registered-plans-administrators/pspa/mp-rrsp-dpsp-tfsa-limits-ympe.html", year: "2026" },
+    tfsaRoom: { label: "CRA - TFSA contributions and contribution room", url: "https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/tax-free-savings-account/contributions.html", year: "2026" },
+    rrspRoom: { label: "CRA - How contributions affect your RRSP deduction limit", url: "https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/rrsps-related-plans/contributing-a-rrsp-prpp/contributions-affect-your-rrsp-prpp-deduction-limit.html", year: "2026" },
     l10100: { label: "CRA - Line 10100 Employment income", url: "https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/about-your-tax-return/tax-return/completing-a-tax-return/personal-income/line-10100-employment-income.html", year: "2026" }
   };
 
@@ -45,7 +68,8 @@
     PE: { name: "Prince Edward Island", A: [0, 33928, 65820, 106890, 142520, 200000], V: [0.095, 0.1347, 0.166, 0.1762, 0.19, 0.20], KP: [0, 1347, 3407, 4497, 6464, 8464], bpa: 15000, src: "t4127jul" },
     SK: { name: "Saskatchewan", A: [0, 54532, 155805], V: [0.105, 0.125, 0.145], KP: [0, 1091, 4207], bpa: 20381, src: "t4127csv" },
     YT: { name: "Yukon", A: [0, 58523, 117045, 181440, 500000], V: [0.064, 0.09, 0.109, 0.128, 0.15], KP: [0, 1522, 3745, 7193, 18193], bpaYT: true, cea: 1501, src: "t4127csv" },
-    QC: { name: "Quebec", notAvailable: true }
+    // Quebec: Revenu Québec 2026 rates; KP are the cumulative constants of those brackets. Credit: 14% x basic personal amount.
+    QC: { name: "Quebec", A: [0, 54345, 108680, 132245], V: [0.14, 0.19, 0.24, 0.2575], KP: [0, 2717.25, 8151.25, 10465.54], bpa: 18952, quebec: true, workerDeductionMax: 1450, src: "rq" }
   };
   const CPP = { ympe: 74600, exemption: 3500, rate: 0.0595, baseRate: 0.0495, max: 4230.45, yampe: 85000, rate2: 0.04, max2: 416, src: "cpp" };
   const QPP = { ympe: 74600, exemption: 3500, rate: 0.063, baseRate: 0.053, max: 4479.30, yampe: 85000, rate2: 0.04, max2: 416, src: "cpp" };
@@ -71,14 +95,15 @@
     return r2(b.max - (ni - b.from) * (b.max / (b.to - b.from)));
   }
   // Annual payroll contributions on employment income.
-  function contributions(gross, prov) {
+  function contributions(gross, prov, insurable) {
+    if (insurable == null) insurable = gross;
     const qc = prov === "QC";
     const P = qc ? QPP : CPP;
     const pensionable = Math.min(gross, P.ympe);
     const cpp = Math.min(P.max, pos(pensionable - P.exemption) * P.rate);
     const cpp2 = Math.min(P.max2, pos(Math.min(gross, P.yampe) - P.ympe) * P.rate2);
-    const ei = Math.min(qc ? EI.maxPremiumQC : EI.maxPremium, Math.min(gross, EI.max) * (qc ? EI.rateQC : EI.rate));
-    const qpip = qc ? Math.min(QPIP.maxPremium, Math.min(gross, QPIP.max) * QPIP.rate) : 0;
+    const ei = Math.min(qc ? EI.maxPremiumQC : EI.maxPremium, Math.min(insurable, EI.max) * (qc ? EI.rateQC : EI.rate));
+    const qpip = qc ? Math.min(QPIP.maxPremium, Math.min(insurable, QPIP.max) * QPIP.rate) : 0;
     const cppBase = cpp * (P.baseRate / P.rate);            // credit portion (K2)
     const cppEnhanced = cpp - cppBase + cpp2;                // deduction from income (F5)
     return { cpp: r2(cpp), cpp2: r2(cpp2), ei: r2(ei), qpip: r2(qpip), cppBase: cppBase, cppEnhanced: cppEnhanced };
@@ -96,6 +121,10 @@
     if (!p || p.notAvailable) return null;
     const b = bracket(p.A, p.V, p.KP, A);
     const low = p.V[0];
+    if (p.quebec) {
+      const t = pos(b.rate * A - b.k - low * p.bpa);
+      return { tax: t, basic: t, surtax: 0, healthPremium: 0, reduction: 0, rate: b.rate, quebec: true };
+    }
     const bpa = p.bpaMB ? bpamb(A) : p.bpaYT ? bpaf(A) : p.bpa;
     const K1P = low * bpa;
     const K2P = low * (c.cppBase + c.ei);
@@ -127,37 +156,124 @@
   const PERIODS = { weekly: 52, "bi-weekly": 26, "semi-monthly": 24, monthly: 12, yearly: 1 };
   /* Canada take-home estimate.
      opts: { pay, frequency, prov, rrsp (annual, line 20800), rpp (annual, T4 box 20), union (annual, T4 box 44) } */
-  function canadaTakeHome(opts) {
-    const periods = PERIODS[opts.frequency] || 26;
-    const gross = Math.max(0, Number(opts.pay) || 0) * periods;
-    const prov = opts.prov || "ON";
-    const rrsp = Math.max(0, Number(opts.rrsp) || 0), rpp = Math.max(0, Number(opts.rpp) || 0), union = Math.max(0, Number(opts.union) || 0);
-    const c = contributions(gross, prov);
-    const A = pos(gross - rrsp - rpp - union - c.cppEnhanced);
-    const fed = federalTax(A, FED.R[0] * (c.cppBase + c.ei + c.qpip), gross);
-    let fedTax = fed.tax;
+  /* Savings taken from pay (verified against CRA T4127 factor F, the CRA benefits chart, T4130 and ITA 6(1)(a)(i)):
+     - employee RRSP through payroll: reduces income subject to tax (T4127 F), not CPP or EI
+     - employee TFSA: after-tax, no tax effect
+     - employer RRSP: taxable benefit (box 14, code 40) and pensionable; insurable only if the employee can withdraw it (cash);
+       no tax is withheld when the employee can deduct it, so it is treated as both income and an RRSP deduction
+     - employer TFSA: taxable, pensionable and insurable
+     - employer DPSP: not an employment benefit (ITA 6(1)(a)(i)); reported as a pension adjustment (T4 box 52) */
+  function perPeriodAmount(mode, value, grossPerPeriod) {
+    const v = Math.max(0, Number(value) || 0);
+    return mode === "pct" ? grossPerPeriod * v / 100 : v;
+  }
+  function payrollSavings(c, grossPerPeriod) {
+    c = c || {};
+    const eeRrsp = perPeriodAmount(c.rrspMode, c.rrspValue, grossPerPeriod);
+    const eeTfsa = perPeriodAmount(c.tfsaMode, c.tfsaValue, grossPerPeriod);
+    let er = 0;
+    if (c.erType === "match") {
+      const base = c.erMatchOn === "tfsa" ? eeTfsa : c.erMatchOn === "both" ? eeRrsp + eeTfsa : eeRrsp;
+      const cap = c.erMatchCap ? grossPerPeriod * (Number(c.erMatchCap) || 0) / 100 : Infinity;
+      er = Math.min(base, cap) * (Number(c.erMatchPct) || 0) / 100;
+    } else if (c.erType === "flat") er = Math.max(0, Number(c.erValue) || 0);
+    else if (c.erType === "pct") er = grossPerPeriod * Math.max(0, Number(c.erValue) || 0) / 100;
+    const acct = c.erAccount === "dpsp" || c.erAccount === "tfsa" ? c.erAccount : "rrsp";
+    return { eeRrsp: eeRrsp, eeTfsa: eeTfsa, er: er, erAccount: acct, erWithdrawable: c.erWithdrawable !== false && c.erWithdrawable !== "0" };
+  }
+  function computeTax(gross, prov, rrspDeduct, rpp, union, erRrsp, erTfsa, erWithdrawable) {
+    const pensionable = gross + erRrsp + erTfsa;
+    const insurable = gross + erTfsa + (erWithdrawable ? erRrsp : 0);
+    const c = contributions(pensionable, prov, insurable);
+    const income = gross + erRrsp + erTfsa;
+    const A = pos(income - rrspDeduct - erRrsp - rpp - union - c.cppEnhanced);
+    let fedTax = federalTax(A, FED.R[0] * (c.cppBase + c.ei + c.qpip), gross).tax;
     if (prov === "QC") fedTax = fedTax * (1 - FED.abatementQC);
     const pr = provincialTax(prov, A, c, gross);
-    const provTax = pr ? pr.tax : 0;
+    return { c: c, A: A, fedTax: fedTax, pr: pr, provTax: pr ? pr.tax : 0 };
+  }
+  function canadaTakeHome(opts) {
+    const periods = PERIODS[opts.frequency] || 26;
+    const gpp = Math.max(0, Number(opts.pay) || 0);
+    const gross = gpp * periods;
+    const prov = opts.prov || "ON";
+    const rrsp = Math.max(0, Number(opts.rrsp) || 0), rpp = Math.max(0, Number(opts.rpp) || 0), union = Math.max(0, Number(opts.union) || 0);
+    const sv = payrollSavings(opts.contrib, gpp);
+    const eeRrsp = sv.eeRrsp * periods, eeTfsa = sv.eeTfsa * periods, er = sv.er * periods;
+    const erRrsp = sv.erAccount === "rrsp" ? er : 0, erTfsa = sv.erAccount === "tfsa" ? er : 0, erDpsp = sv.erAccount === "dpsp" ? er : 0;
+    const t = computeTax(gross, prov, rrsp + eeRrsp, rpp, union, erRrsp, erTfsa, sv.erWithdrawable);
+    const c = t.c, fedTax = t.fedTax, provTax = t.provTax, pr = t.pr;
     const deductions = fedTax + provTax + c.cpp + c.cpp2 + c.ei + c.qpip + rpp + union;
-    const net = gross - deductions - rrsp;
-    // marginal rate: tax on +$100 of pay
+    const savedEE = eeRrsp + eeTfsa;
+    const net = gross - deductions - rrsp - savedEE;
+    // tax saved by the RRSP contributions (payroll + other): same pay without them
+    const noR = computeTax(gross, prov, 0, rpp, union, erRrsp, erTfsa, sv.erWithdrawable);
+    const rrspTaxSaved = pos((noR.fedTax + noR.provTax) - (fedTax + provTax));
     let marginal = null;
     if (gross > 0) {
-      const c2 = contributions(gross + 100, prov);
-      const A2 = pos(gross + 100 - rrsp - rpp - union - c2.cppEnhanced);
-      let f2 = federalTax(A2, FED.R[0] * (c2.cppBase + c2.ei + c2.qpip), gross + 100).tax;
-      if (prov === "QC") f2 = f2 * (1 - FED.abatementQC);
-      const p2 = provincialTax(prov, A2, c2, gross + 100);
-      marginal = ((f2 + (p2 ? p2.tax : 0)) - (fedTax + provTax)) / 100;
+      const t2 = computeTax(gross + 100, prov, rrsp + eeRrsp, rpp, union, erRrsp, erTfsa, sv.erWithdrawable);
+      marginal = ((t2.fedTax + t2.provTax) - (fedTax + provTax)) / 100;
     }
     return {
-      gross: r2(gross), taxable: r2(A), federal: r2(fedTax), provincial: pr ? r2(provTax) : null, provincialAvailable: !!pr,
+      gross: r2(gross), taxable: r2(t.A), federal: r2(fedTax), provincial: pr ? r2(provTax) : null, provincialAvailable: !!pr,
       cpp: c.cpp, cpp2: c.cpp2, ei: c.ei, qpip: c.qpip, rrsp: r2(rrsp), rpp: r2(rpp), union: r2(union),
+      savings: { eeRrsp: r2(eeRrsp), eeTfsa: r2(eeTfsa), erRrsp: r2(erRrsp), erTfsa: r2(erTfsa), erDpsp: r2(erDpsp), employee: r2(savedEE), employer: r2(er), total: r2(savedEE + er),
+        perPeriod: { eeRrsp: r2(sv.eeRrsp), eeTfsa: r2(sv.eeTfsa), er: r2(sv.er) }, erAccount: sv.erAccount, rrspTaxSaved: r2(rrspTaxSaved) },
       net: r2(net), perPeriod: r2(net / periods), perMonth: r2(net / 12), periods: periods,
       averageRate: gross > 0 ? (fedTax + provTax) / gross : 0, marginalRate: marginal,
+      savingsRate: gross > 0 ? (savedEE + er) / gross : 0,
       detail: pr
     };
+  }
+  const SAVINGS_LIMITS = { rrspDollar2026: 33810, rrspPct: 18, tfsa2026: 7000, dpsp2026: 17695, src: "limits" };
+
+  /* ---- Philippines (BIR RR 8-2018 / RR 11-2018, SSS Circular 2024-006, PhilHealth 2025-0002 / 2026-0042, Pag-IBIG Circular 460) ---- */
+  const PH_TAX = { over: [0, 250000, 400000, 800000, 2000000, 8000000], base: [0, 0, 22500, 102500, 402500, 2202500], rate: [0, 0.15, 0.20, 0.25, 0.30, 0.35], nonTaxableBenefitsMax: 90000, src: "birRR8" };
+  const PH_SSS = { minMSC: 5000, maxMSC: 35000, step: 500, eeRate: 0.05, erRate: 0.10, ecLow: 10, ecHigh: 30, ecHighFrom: 15000, src: "sss" };
+  const PH_PHIC = { rate: 0.05, floor: 10000, ceiling: 100000, employeeShare: 0.5, src: "phic25" };
+  const PH_HDMF = { maxFundSalary: 10000, lowSalary: 1500, eeLow: 0.01, ee: 0.02, er: 0.02, src: "pagibig" };
+  const PH_VAT = { rate: 12, src: "birRR13" };
+  function phIncomeTax(taxable) {
+    const T = PH_TAX; let i = 0;
+    for (let j = 0; j < T.over.length; j++) if (taxable > T.over[j]) i = j;
+    return r2(T.base[i] + T.rate[i] * (taxable - T.over[i]));
+  }
+  function phSSS(monthly) {
+    const S = PH_SSS;
+    const msc = Math.min(S.maxMSC, Math.max(S.minMSC, S.step * Math.floor((monthly + 250) / S.step)));
+    const ec = msc >= S.ecHighFrom ? S.ecHigh : S.ecLow;
+    return { msc: msc, employee: r2(msc * S.eeRate), employer: r2(msc * S.erRate + ec), ec: ec };
+  }
+  function phPhilHealth(monthly) {
+    const base = Math.min(PH_PHIC.ceiling, Math.max(PH_PHIC.floor, monthly));
+    const total = r2(base * PH_PHIC.rate);
+    return { total: total, employee: r2(total * PH_PHIC.employeeShare), employer: r2(total - total * PH_PHIC.employeeShare) };
+  }
+  function phPagIbig(monthly) {
+    const fs = Math.min(PH_HDMF.maxFundSalary, monthly);
+    return { employee: r2(fs * (monthly <= PH_HDMF.lowSalary ? PH_HDMF.eeLow : PH_HDMF.ee)), employer: r2(fs * PH_HDMF.er) };
+  }
+  function phTakeHome(opts) {
+    const periods = PERIODS[opts.frequency] || 24;
+    const gross = Math.max(0, Number(opts.pay) || 0) * periods;
+    const monthly = gross / 12;
+    const sss = phSSS(monthly), phic = phPhilHealth(monthly), hdmf = phPagIbig(monthly);
+    const eeMonthly = sss.employee + phic.employee + hdmf.employee;
+    const bonus = Math.max(0, Number(opts.bonus) || 0);
+    const taxable = pos(gross - eeMonthly * 12 + pos(bonus - PH_TAX.nonTaxableBenefitsMax));
+    const tax = phIncomeTax(taxable);
+    const net = gross + bonus - tax - eeMonthly * 12;
+    const t2 = phIncomeTax(taxable + 100);
+    return { gross: r2(gross), bonus: r2(bonus), taxable: r2(taxable), incomeTax: tax, sss: sss, philhealth: phic, pagibig: hdmf,
+      contributionsMonthly: r2(eeMonthly), contributionsYear: r2(eeMonthly * 12), employerMonthly: r2(sss.employer + phic.employer + hdmf.employer),
+      net: r2(net), perPeriod: r2((gross - tax - eeMonthly * 12) / periods), perMonth: r2((gross - tax - eeMonthly * 12) / 12), periods: periods,
+      averageRate: gross + bonus > 0 ? tax / (gross + bonus) : 0, marginalRate: gross > 0 ? (t2 - tax) / 100 : null };
+  }
+  const PH_4PS = { name: "Pantawid Pamilyang Pilipino Program (4Ps)", criteria: "Poor and near-poor families identified by DSWD, with members aged 0-18 or a pregnant member at the time of enumeration, who agree to the program's health and education conditions.", amounts: null, src: "dswd4ps" };
+  function ph4ps(o) {
+    const has = (Number(o.kids) || 0) > 0 || o.pregnant === "1";
+    return { name: PH_4PS.name, eligible: has ? "Possibly - DSWD decides through its household assessment" : "Needs a child 0-18 or a pregnant member", criteria: PH_4PS.criteria, annual: null, src: "dswd4ps",
+      note: "Grant amounts are not shown: DSWD's page lists them only as images, so they could not be verified as text this session (not available yet)." };
   }
 
   /* ---- Sales tax ---- */
@@ -224,7 +340,7 @@
   }
   // Provincial/territorial child benefits from T4114 (maximums only - reduction formulas are not in T4114).
   const PROV_CHILD = {
-    BC: { name: "BC family benefit", text: "Up to $1,750 for the 1st child, $1,100 for the 2nd and $900 for each additional child a year; reduced above $30,176 adjusted family net income; up to $500 extra for single parents.", firstYear: [1750, 1100, 900], reduceAbove: 30176 },
+    BC: { name: "BC family benefit", exactFormula: "bc", text: "Up to $1,750 for the 1st child, $1,100 for the 2nd and $900 for each additional child a year; reduced above $30,176 adjusted family net income; up to $500 extra for single parents.", firstYear: [1750, 1100, 900], reduceAbove: 30176 },
     ON: { name: "Ontario child benefit", text: "Up to $146.66 a month per child under 18; reduced above $26,865 adjusted family net income.", perChildMonth: 146.66, reduceAbove: 26865 },
     NS: { name: "Nova Scotia child benefit", text: "$127.08 a month per child under 18 at lower incomes; between $26,000 and $34,000 it is $127.08 for the 1st child and $63.54 for each other child.", perChildMonth: 127.08, reduceAbove: 26000 },
     NB: { name: "New Brunswick child tax benefit", text: "Basic benefit of $20.83 a month per child; reduced above $20,000 adjusted family net income. Working income supplement up to $20.83 a month per family.", perChildMonth: 20.83, reduceAbove: 20000 },
@@ -234,9 +350,25 @@
     NT: { name: "Northwest Territories child benefit", text: "Monthly amounts depend on the number and ages of children (e.g. $67.91 for 1 child under 6, $54.33 for 1 child 6 to 17); reduced above $30,000 and ends at $80,000." },
     NU: { name: "Nunavut child benefit", text: "Basic benefit of $58 a month per child; reduced above $22,065 adjusted family net income.", perChildMonth: 58, reduceAbove: 22065 }
   };
-  function provChild(prov, afni, kids) {
+  // BC family benefit, July 2026 - June 2027 (CRA province page): monthly amounts, 4% reduction above $30,176 to a floor, then 4% above $96,562.
+  const BCFB = { first: 145.83, singleFirst: 41.66, second: 91.66, other: 75, floor: [64.58, 62.5, 60.41], t1: 30176, t2: 96562, rate: 0.04, src: "craBC" };
+  function bcfb(afni, kids, single) {
+    if (kids <= 0) return 0;
+    let max = BCFB.first + (single ? BCFB.singleFirst : 0), floor = BCFB.floor[0];
+    for (let i = 1; i < kids; i++) { max += i === 1 ? BCFB.second : BCFB.other; floor += i === 1 ? BCFB.floor[1] : BCFB.floor[2]; }
+    max *= 12; floor *= 12;
+    let amt = max;
+    if (afni > BCFB.t1) amt = Math.max(Math.min(max, floor), max - BCFB.rate * (afni - BCFB.t1));
+    if (afni >= BCFB.t2) amt = pos(Math.min(amt, floor) - BCFB.rate * (afni - BCFB.t2));
+    return r2(amt);
+  }
+  function provChild(prov, afni, kids, single) {
     const p = PROV_CHILD[prov];
     if (!p || kids <= 0) return null;
+    if (p.exactFormula === "bc") {
+      const a = bcfb(afni, kids, single);
+      return { name: p.name, text: "$145.83 a month for the 1st child (+$41.66 for a single parent), $91.66 for the 2nd and $75 for each other child; reduced by 4% above $30,176 down to a floor, then by 4% above $96,562.", amount: a, exact: true, src: "craBC" };
+    }
     let max = null;
     if (p.pe) max = afni < 45000 ? 34.16 * 12 * kids : afni <= 80000 ? 24.16 * 12 * kids : 0;
     else if (p.perChildMonth) max = r2(p.perChildMonth * 12 * kids);
@@ -264,10 +396,10 @@
       const amt = a.base + a.working;
       out.push({ id: "acfb", name: "Alberta child and family benefit", eligible: (a.baseReduced || a.workingReduced) ? "Possibly (reduced)" : "Likely",
         annual: (a.baseReduced || a.workingReduced) ? null : r2(amt), upTo: r2(amt), perPayment: (a.baseReduced || a.workingReduced) ? null : r2(amt / 4), payments: 4, schedule: ACFB.schedule, src: "acfb",
-        note: (a.baseReduced || a.workingReduced) ? "Your income is above the reduction threshold ($28,116 base / $47,115 working). Alberta does not publish the reduction rate on this page; use the CRA child and family benefits calculator for the exact amount." : "" });
+        note: (a.baseReduced || a.workingReduced) ? "Your income is above the reduction threshold ($28,116 base / $47,115 working). The reduction rates are not published on alberta.ca or the CRA Alberta page, so the exact amount is not available yet; use the CRA child and family benefits calculator." : "" });
     } else {
-      const pc = provChild(o.prov, afni, kids);
-      if (pc) out.push({ id: "prov", name: pc.name, eligible: pc.amount ? (pc.exact ? "Likely" : "Possibly (reduced)") : "Income too high", annual: pc.exact ? pc.amount : null, upTo: pc.amount, perPayment: pc.exact && pc.amount ? r2(pc.amount / 12) : null, payments: 12, schedule: "Monthly, with the CCB", src: "t4114", note: pc.text + (pc.exact ? "" : " Above the reduction threshold the exact amount needs the CRA calculator.") });
+      const pc = provChild(o.prov, afni, kids, !o.married);
+      if (pc) out.push({ id: "prov", name: pc.name, eligible: pc.amount ? (pc.exact ? "Likely" : "Possibly (reduced)") : "Income too high", annual: pc.exact ? pc.amount : null, upTo: pc.amount, perPayment: pc.exact && pc.amount ? r2(pc.amount / 12) : null, payments: 12, schedule: "Monthly, with the CCB", src: pc.src || "t4114", note: pc.text + (pc.exact ? "" : " Above the reduction threshold the exact amount needs the CRA calculator.") });
     }
     return out;
   }
@@ -287,7 +419,29 @@
     { box: "52", label: "Pension adjustment", line: "20600", use: "Not income or a deduction; sets next year's RRSP limit" },
     { box: "55", label: "Employee's PPIP premiums (Quebec)", line: "31205 (QC residents)", use: "QPIP" }
   ];
+  const T4A_BOXES = [
+    { box: "016", label: "Pension or superannuation", line: "11500" },
+    { box: "018", label: "Lump-sum payments", line: "13000" },
+    { box: "020", label: "Self-employed commissions", line: "13899 (gross) / 13900 (net)" },
+    { box: "022", label: "Income tax deducted", line: "43700" },
+    { box: "024", label: "Annuities", line: "11500 (see line)" },
+    { box: "028", label: "Other income", line: "13000 or 13499-14300" },
+    { box: "048", label: "Fees for services", line: "13499-14300 (self-employment)" }
+  ];
+  const T5_BOXES = [
+    { box: "10", label: "Actual amount of dividends other than eligible dividends" },
+    { box: "11", label: "Taxable amount of dividends other than eligible dividends (box 10 + 15% gross-up)" },
+    { box: "13", label: "Interest from Canadian sources" },
+    { box: "14", label: "Other income from Canadian sources" },
+    { box: "15", label: "Foreign income" },
+    { box: "18", label: "Capital gains dividends" },
+    { box: "24", label: "Actual amount of eligible dividends" },
+    { box: "25", label: "Taxable amount of eligible dividends (box 24 + 38% gross-up)" },
+    { box: "26", label: "Dividend tax credit for eligible dividends (15.0198% of box 25)" }
+  ];
+  const RRSP_RECEIPT = { text: "RRSP contribution receipts: claim them on Schedule 7 and line 20800. Receipts cover contributions from March 3, 2026 to March 1, 2027 for the 2026 return. Your limit is generally 18% of last year's earned income up to the yearly maximum, minus your pension adjustment (T4 box 52).", src: "l20800" };
   const T1_LINES = [
+    { line: "15000", label: "Total income (line 15000 on the T1 return)", src: "t1form" },
     { line: "10100", label: "Employment income (T4 box 14)", src: "l10100" },
     { line: "20800", label: "RRSP deduction (from your RRSP contribution receipts)", src: "l20800" },
     { line: "23600", label: "Net income - used for benefits (adjusted family net income adds your spouse's line 23600)", src: "l23600" },
@@ -297,11 +451,13 @@
 
   const COVERAGE = {
     CA: { tax: true, sales: true, benefits: true, slips: true },
-    PH: { tax: false, sales: false, benefits: false, slips: false, reason: "BIR, SSS, PhilHealth and Pag-IBIG pages could not be read and verified this session, so no Philippine figures are included yet." }
+    PH: { tax: true, sales: true, benefits: true, slips: false, slipsReason: "BIR Form 2316 could not be downloaded from bir.gov.ph this session, so its field mapping is not available yet." }
   };
 
   const api = { SRC: SRC, FED: FED, PROV: PROV, CPP: CPP, QPP: QPP, EI: EI, QPIP: QPIP, PERIODS: PERIODS, SALES_CA: SALES_CA, CCB: CCB, CGEB: CGEB, CWB: CWB, ACFB: ACFB, PROV_CHILD: PROV_CHILD,
-    T4_BOXES: T4_BOXES, T1_LINES: T1_LINES, COVERAGE: COVERAGE,
+    T4_BOXES: T4_BOXES, T1_LINES: T1_LINES, T4A_BOXES: T4A_BOXES, T5_BOXES: T5_BOXES, RRSP_RECEIPT: RRSP_RECEIPT, COVERAGE: COVERAGE, BCFB: BCFB, bcfb: bcfb,
+    SAVINGS_LIMITS: SAVINGS_LIMITS, payrollSavings: payrollSavings, PH_TAX: PH_TAX, PH_SSS: PH_SSS, PH_PHIC: PH_PHIC, PH_HDMF: PH_HDMF, PH_VAT: PH_VAT, PH_4PS: PH_4PS,
+    phIncomeTax: phIncomeTax, phSSS: phSSS, phPhilHealth: phPhilHealth, phPagIbig: phPagIbig, phTakeHome: phTakeHome, ph4ps: ph4ps,
     bpaf: bpaf, bpamb: bpamb, contributions: contributions, federalTax: federalTax, provincialTax: provincialTax, ontarioHealthPremium: ontarioHealthPremium,
     canadaTakeHome: canadaTakeHome, salesRate: salesRate, addTax: addTax, removeTax: removeTax, ccb: ccb, cgeb: cgeb, cwb: cwb, acfb: acfb, provChild: provChild, canadaBenefits: canadaBenefits,
     disclaimer: "Estimate only, not tax or financial advice." };
