@@ -13,7 +13,7 @@ Spare only uses documented, permitted sources. A suggested price is always shown
   - Contributing prices needs a logged-in Open Food Facts account and a proof photo, so Spare does not submit anything.
 
 ## Not used (and why)
-- **Walmart Canada**: no public price API. The Marketplace API only serves approved sellers for their own items; the Affiliate API is documented for Walmart.com. walmart.ca's terms prohibit robots/scrapers and it shows a bot check. https://walmart.io/apidocs/affiliates/introduction
+- **Walmart Canada**: no public price API. The Marketplace API only serves approved sellers for their own items; the Affiliate API is documented for Walmart.com. Walmart Canada's terms of use are reported to prohibit robots and scrapers (search summary of https://www.walmart.ca/en/help/article/terms-of-use/e4f09ed615244a33b8493381499a07e1; the page itself showed a bot check when fetched, so the wording was not read directly), and the site blocks automated requests. https://walmart.io/apidocs/affiliates/introduction
 - **Loblaw / PC Express / Real Canadian Superstore / No Frills**: no public API or feed. The `api.pcexpress.ca` endpoints used by their own sites and app are private and undocumented; third-party sellers of scraped data (Scavio, Apify actors, etc.) are not used.
 - **Flipp**: FlyerKit is partner-only (access token from a Flipp account manager, no self-service signup). https://api.flipp.com/flyerkit/v3.0/documentation
 - **Save-On-Foods, Sobeys/Safeway, Costco**: no public API; only third-party scrapers/aggregators exist.
