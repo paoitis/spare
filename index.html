@@ -676,8 +676,11 @@ select.field { appearance: none; background-image: none; }
 }
 
 .parsed-chip.warn { color: #B25E00; background: rgba(255,149,0,.14); }
-.form-group.check .field { border-color: var(--orange); box-shadow: 0 0 0 2px rgba(255,149,0,.28); }
-.check-tag { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .02em; color: #B25E00; background: rgba(255,149,0,.16); border-radius: 6px; padding: 2px 7px; margin-left: 8px; vertical-align: 1px; }
+.form-group.needs-check .field { border-color: var(--orange); box-shadow: 0 0 0 2px rgba(255,149,0,.28); }
+.check-tag { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .02em; color: #B25E00; background: rgba(255,149,0,.16); border-radius: 999px; padding: 2px 8px; margin-left: 8px; vertical-align: 1px; white-space: nowrap; }
+.form-group.needs-check { display: block; width: auto; }
+.alt-amounts .alt-label { flex-basis: 100%; margin: 0 0 2px; }
+@media (prefers-color-scheme: dark) { .check-tag { color: #FFB340; background: rgba(255,179,64,.18); } .parsed-chip.warn { color: #FFB340; } }
 .field-note { font-size: 12px; color: var(--text-secondary); margin: 6px 4px 0; }
 .alt-amounts { margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .alt-amounts .alt-label { font-size: 12px; color: var(--text-secondary); margin-right: 2px; }
@@ -7537,10 +7540,10 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
       const g = group(id); if (!g) return;
       const input = document.getElementById(id), label = g.querySelector("label");
       if (on) {
-        g.classList.add("check");
+        g.classList.add("needs-check");
         if (label && !g.querySelector(".check-tag")) label.insertAdjacentHTML("beforeend", '<span class="check-tag">Check this</span>');
       }
-      const clear = function () { g.classList.remove("check"); const t = g.querySelector(".check-tag"); if (t) t.remove(); };
+      const clear = function () { g.classList.remove("needs-check"); const t = g.querySelector(".check-tag"); if (t) t.remove(); };
       if (input) input.addEventListener("input", clear);
       if (on && note) g.insertAdjacentHTML("beforeend", '<div class="field-note">' + esc(note) + "</div>");
       return { g: g, clear: clear };
