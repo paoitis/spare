@@ -29,7 +29,7 @@ ext.build_configurations.each do |c|
   s['IPHONEOS_DEPLOYMENT_TARGET'] = '16.0'
   s['TARGETED_DEVICE_FAMILY'] = '1,2'
   s['SWIFT_VERSION'] = '5.0'
-  s['MARKETING_VERSION'] = '1.11'
+  s['MARKETING_VERSION'] = '1.12'
   s['CURRENT_PROJECT_VERSION'] = '1'
   s['SKIP_INSTALL'] = 'YES'
   s['GENERATE_INFOPLIST_FILE'] = 'NO'

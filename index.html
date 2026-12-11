@@ -1188,8 +1188,10 @@ html { background: var(--bg); }
 .period-bar .period-nav { flex: 0 1 auto; min-width: 0; margin: 0 auto 0 0; gap: 0; justify-content: flex-start; }
 .period-bar .period-nav button { width: 44px; height: 36px; border-radius: 10px; background: transparent; border: 0; color: var(--blue); }
 .period-bar .period-nav button:active { background: var(--fill-subtle); }
-.period-bar .period-nav .plabel { flex: 0 1 auto; min-width: 0; padding: 0 4px; font-size: calc(16px * var(--ts, 1)); font-weight: 650; letter-spacing: -0.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.period-bar .period-nav .plabel { flex: 0 1 auto; min-width: 0; padding: 0; font-size: calc(16px * var(--ts, 1)); font-weight: 650; letter-spacing: -0.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .period-bar .pl-short { display: none; }
+/* Full month names ("September 2026") only fit beside the chevrons and Month | Year from ~415px up. */
+@media (max-width: 414px) { .period-bar .pl-long { display: none; } .period-bar .pl-short { display: inline; } }
 .period-bar .period-seg { flex: 0 0 auto; margin: 0; padding: 2px; border-radius: 10px; }
 .period-bar .period-seg button { flex: 0 0 auto; height: 30px; min-width: 58px; padding: 0 12px; border-radius: 8px; }
 /* These controls never wrap onto a second line (the global large-text rule lets .seg wrap). */
@@ -1199,7 +1201,7 @@ html { background: var(--bg); }
   .period-bar .pl-long { display: none; } .period-bar .pl-short { display: inline; } .period-bar { gap: 6px; }
   .period-bar .period-seg button { min-width: 50px; padding: 0 8px; }
   .period-bar .period-nav button { width: 38px; }
-  .period-bar .period-nav .plabel { padding: 0 2px; }
+  .period-bar .period-nav .plabel { padding: 0; }
 }
 @media (max-width: 374px) {
   html[data-ts-big] .period-bar .period-nav button { width: 32px; }
