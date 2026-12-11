@@ -271,6 +271,16 @@ details.card[open] > summary .dt-sum { display: none; }
 .sav-sub { margin-top: 12px; padding: 12px 12px 2px; border-radius: 14px; border: 1px solid var(--glass-border, rgba(0,0,0,.08)); background: rgba(175,82,222,.06); }
 .sav-sub-title { font-size: calc(13px * var(--ts, 1)); font-weight: 700; letter-spacing: .3px; text-transform: uppercase; color: #AF52DE; margin-bottom: 8px; }
 .tax-two > * { min-width: 0; }
+/* Recurring sections keep their count and monthly total visible when open. */
+details.card.rec-section[open] > summary .dt-sum { display: block; }
+details.card.rec-section > summary { min-height: 32px; }
+.rec-section .rec-actions { display: flex; justify-content: flex-end; margin: 10px 0 10px; }
+.rec-section .rec-actions .pill-btn { min-height: 34px; }
+.rec-section .rec-hint { margin: 10px 0 0; }
+.rec-section > .dt-body > .group-title:first-of-type { margin-top: 4px; }
+.spend-top-seg { margin-bottom: 12px; }
+.sub-seg { margin-top: -4px; }
+.recurring-choice .row { cursor: pointer; }
 details.card > summary .dt-chev { flex: none; color: var(--text-secondary); transform: rotate(90deg); transition: transform .28s cubic-bezier(.2,.8,.2,1); }
 details.card:not([open]) > summary .dt-chev { transform: rotate(0deg); }
 details.card > summary:focus-visible { outline: 2px solid var(--accent, #34C759); outline-offset: 2px; }
@@ -1921,10 +1931,6 @@ details.card > summary .card-title { flex: 0 1 auto; min-width: 0; max-width: 10
     <button data-tab="home" class="active" aria-label="Home">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1z"/></svg>
       Home
-    </button>
-    <button data-tab="subs" aria-label="Subscriptions">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 10h18"/><path d="M8 15h3"/></svg>
-      Subs
     </button>
     <button data-tab="expenses" aria-label="Spending">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l5 5v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M14 3v6h6"/><path d="M8 13h8M8 17h5"/></svg>
@@ -5043,15 +5049,15 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
   }
 
   function barTabFor(tab) {
+    if (tab === "subs") return "expenses";                                   // old Subs tab -> Spending > Recurring > Subscriptions
     if (tab === "income" || tab === "deals" || tab === "more" || tab === "premium" || tab === "bonuses" || tab === "taxes" || tab === "savings" || isSettingsTab(tab)) return "more";
     return tab;
   }
 
   /* ---- Floating + button and add overlay (Subs, Income, Spending > Fixed) ---- */
   function fabKind() {
-    if (state.tab === "subs") return "subs";
     if (state.tab === "income") return "income";
-    if (state.tab === "expenses" && expView === "fixed") return "fixed";
+    if ((state.tab === "expenses" || state.tab === "subs") && expView === "recurring") return "recurring";
     return null;
   }
   function updateFab() {
@@ -5060,10 +5066,22 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
     const kind = fabKind();
     fab.hidden = !kind;
     fab.setAttribute("data-kind", kind || "");
-    fab.setAttribute("aria-label", kind === "fixed" ? "Add a bill" : kind === "income" ? "Add income" : "Add subscription");
+    fab.setAttribute("aria-label", kind === "recurring" ? "Add a subscription or bill" : kind === "income" ? "Add income" : "Add");
     document.getElementById("content").classList.toggle("has-fab", !!kind);
   }
+  /* Recurring holds both subscriptions and fixed bills, so its + first asks which one to add. */
+  function openRecurringAddChoice() {
+    sheetMode = "recurring-add";
+    sheetContext = {};
+    openSheet("Add recurring", '<div class="group recurring-choice" id="recurring-add-choice">' +
+      '<button type="button" class="row" data-recurring-add="subs"><span class="glyph" style="background:' + SUBS_COLOR + '"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3.5 20.5 7 17 10.5"/><path d="M20 7H8a4.5 4.5 0 0 0-4.5 4.5"/><path d="M7 20.5 3.5 17 7 13.5"/><path d="M4 17h12a4.5 4.5 0 0 0 4.5-4.5"/></svg></span>' +
+        '<span class="grow"><div class="title">Subscription</div><div class="sub">Streaming, apps, memberships</div></span><svg class="chevron" width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 1l6 6-6 6"/></svg></button>' +
+      '<button type="button" class="row" data-recurring-add="fixed"><span class="glyph" style="background:' + FIXED_COLOR + '"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span>' +
+        '<span class="grow"><div class="title">Fixed bill</div><div class="sub">Rent, utilities, insurance, loans</div></span><svg class="chevron" width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 1l6 6-6 6"/></svg></button>' +
+      "</div>", { hideRight: true, left: "Close" });
+  }
   function openAddOverlay(kind) {
+    if (kind === "recurring") return openRecurringAddChoice();
     sheetMode = "addmenu";
     sheetContext = { kind: kind };
     let title, presets, form, label;
@@ -5106,6 +5124,7 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
 
   function render() {
     rollAllSubs();
+    if (state.tab === "subs") { state.tab = "expenses"; expView = "recurring"; }   // legacy Subs tab
     const tab = state.tab;
     const barTab = barTabFor(tab);
     document.querySelectorAll(".tabbar button").forEach(function (b) {
@@ -5113,7 +5132,6 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
     });
     const root = document.getElementById("content");
     if (tab === "home") renderHome(root);
-    else if (tab === "subs") renderSubs(root);
     else if (tab === "income") renderIncome(root);
     else if (tab === "groceries") renderGroceries(root);
     else if (tab === "expenses") renderExpenses(root);
@@ -5357,16 +5375,53 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
     "</div>";
   }
 
-  function renderSubs(root) {
-    setNav("Subs", '<button type="button" class="pill-btn" id="btn-add-sub">＋ Add</button>');
-    const list = state.subscriptions.slice().sort(function (a, b) {
+  /* ---- Spending > Recurring: subscriptions + fixed bills, each a collapsible section ---- */
+  function recurringSection(key, id, title, count, countWord, monthly, bodyHtml) {
+    const stored = collapseStored(key);
+    const open = stored == null || stored === "1";
+    const sum = count + " " + (count === 1 ? countWord[0] : countWord[1]) + " · " + money(monthly) + "/mo";
+    return '<details class="card collapsible rec-section" id="' + id + '" data-collapse="' + key + '"' + (open ? " open" : "") + ">" +
+      '<summary aria-expanded="' + (open ? "true" : "false") + '"><h3 class="card-title">' + esc(title) + '</h3><span class="dt-sum">' + esc(sum) + "</span>" +
+      '<svg class="dt-chev" width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 1l6 6-6 6"/></svg></summary>' +
+      '<div class="dt-body">' + bodyHtml + "</div></details>";
+  }
+  function renderRecurring() {
+    const subsList = state.subscriptions.slice().sort(function (a, b) {
       return a.nextRenewal < b.nextRenewal ? -1 : a.nextRenewal > b.nextRenewal ? 1 : 0;
     });
-    root.innerHTML =
-      '<div class="total-chip"><span class="k">Total monthly cost</span><span class="v tabular">' + esc(money(totalMonthlySubs())) + "</span></div>" +
-      '<p class="hint" style="margin-top:-8px">Weekly costs are normalized × 52 ÷ 12. Yearly costs are divided by 12.</p>' +
-      (list.length ? '<div class="group">' + list.map(subRow).join("") + "</div>" : '<div class="empty"><h3>No subscriptions</h3><p>Track renewals and what they cost each month.</p></div>') +
-'';
+    const subsMonthly = totalMonthlySubs();
+    const items = state.fixedExpenses.slice();
+    const fixedMonthly = L.fixedMonthlyTotal(items);
+    const now = new Date();
+    const upcoming = L.upcomingFixedDue(items, now, 4);
+    const sorted = items.slice().sort(function (a, b) {
+      const na = L.nextFixedDue(a, now) || "9999", nb = L.nextFixedDue(b, now) || "9999";
+      return na < nb ? -1 : na > nb ? 1 : 0;
+    });
+    const total = subsMonthly + fixedMonthly;
+    const avgInc = averageMonthlyIncome();
+    const pctInc = avgInc > 0 && !isHidden() && total > 0 ? Math.round((total / avgInc) * 100) : null;
+    const subsBody =
+      '<div class="rec-actions"><button type="button" class="pill-btn" id="btn-add-sub">＋ Add subscription</button></div>' +
+      (subsList.length ? '<div class="group" id="subs-list">' + subsList.map(subRow).join("") + "</div>"
+        : '<div class="empty"><h3>No subscriptions</h3><p>Track renewals and what they cost each month.</p></div>') +
+      '<p class="hint rec-hint">Weekly costs are normalized × 52 ÷ 12. Yearly costs are divided by 12.</p>';
+    const fixedBody =
+      '<div class="rec-actions"><button type="button" class="pill-btn" id="btn-add-fixed">＋ Add bill</button></div>' +
+      (upcoming.length ? '<h2 class="group-title">Next due</h2><div class="group" id="fixed-upcoming">' + upcoming.map(function (u) {
+        const days = L.daysUntil(u.date);
+        const when = days === 0 ? "Today" : days === 1 ? "Tomorrow" : "In " + days + " days";
+        return '<button type="button" class="row' + (days <= 7 ? " soon" : "") + '" data-edit-fixed="' + esc(u.id) + '">' +
+          '<span class="glyph" style="background:' + (L.FIXED_GROUP_COLORS[u.item.category] || FIXED_COLOR) + '">' + esc(initials(u.name || "Bill")) + "</span>" +
+          '<span class="grow"><div class="title">' + esc(u.name) + '</div><div class="sub renew">' + esc(when + " · " + dateFmt.format(L.parseISODate(u.date))) + "</div></span>" +
+          '<span class="meta"><div class="amount tabular">' + esc(money(u.amount)) + "</div></span></button>";
+      }).join("") + "</div>" : "") +
+      (sorted.length ? (upcoming.length ? '<h2 class="group-title">All fixed bills</h2>' : "") + '<div class="group" id="fixed-list">' + sorted.map(fixedRowHtml).join("") + "</div>"
+        : '<div class="empty"><h3>No fixed bills yet</h3><p>Rent, utilities, insurance, loans and other bills that repeat. Tap ＋ Add bill to pick a preset or add a custom one.</p></div>');
+    return '<div class="card exp-total" id="recurring-total"><div class="k">Recurring · monthly total</div><div class="v tabular">' + esc(money(total)) + '</div><div class="s" id="recurring-total-sub">' +
+        "Subscriptions " + esc(money(subsMonthly)) + " · Fixed bills " + esc(money(fixedMonthly)) + " · about " + esc(money(total * 12)) + " a year" + (pctInc != null ? " · " + pctInc + "% of average income" : "") + "</div></div>" +
+      recurringSection("rec-subs", "rec-subs", "Subscriptions", subsList.length, ["subscription", "subscriptions"], subsMonthly, subsBody) +
+      recurringSection("rec-fixed", "rec-fixed", "Fixed bills", items.length, ["bill", "bills"], fixedMonthly, fixedBody);
   }
 
   function subsQuickAddHtml() {
@@ -6193,6 +6248,7 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
 
   /* ---- Spending: Overview / Variable / Fixed ---- */
   let expView = "overview";
+  let lastSpendView = "overview";   // Spending side last shown (Overview or Variable), restored when leaving Recurring
   let expMode = "month";
   let expYear = null;
   const FIXED_COLOR = "#FF9500";
@@ -6387,13 +6443,17 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
   }
 
   function renderExpenses(root) {
-    const addBtn = expView === "fixed" ? '<button type="button" class="pill-btn" id="btn-add-fixed">＋ Bill</button>' : "";
-    setNav("Spending", addBtn);
-    const viewSeg = '<div class="seg exp-seg" id="exp-view-seg">' +
-      [["overview", "Overview"], ["variable", "Variable"], ["fixed", "Fixed"]].map(function (v) {
+    if (expView === "fixed") expView = "recurring";
+    const recurring = expView === "recurring";
+    setNav("Spending", "");
+    const topSeg = '<div class="seg exp-seg spend-top-seg" id="spend-top-seg" role="tablist" aria-label="Spending or recurring">' +
+      '<button type="button" role="tab" data-spend-top="spending" aria-selected="' + (!recurring) + '" class="' + (!recurring ? "on" : "") + '">Spending</button>' +
+      '<button type="button" role="tab" data-spend-top="recurring" aria-selected="' + recurring + '" class="' + (recurring ? "on" : "") + '">Recurring</button></div>';
+    if (recurring) { root.innerHTML = topSeg + renderRecurring(); return; }
+    const viewSeg = topSeg + '<div class="seg exp-seg sub-seg" id="exp-view-seg">' +
+      [["overview", "Overview"], ["variable", "Variable"]].map(function (v) {
         return '<button type="button" data-exp-view="' + v[0] + '" class="' + (expView === v[0] ? "on" : "") + '">' + v[1] + "</button>";
       }).join("") + "</div>";
-    if (expView === "fixed") { root.innerHTML = viewSeg + renderFixedView(); return; }
 
     const ym = selectedYearMonth();
     const year = expYearValue();
@@ -8809,10 +8869,22 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
     if (e.target.closest("#btn-benefits-to-income")) return void benefitsToIncome();
     const homeTile = e.target.closest("[data-home-tile]");
     if (homeTile) return void openHomeTile(homeTile.getAttribute("data-home-tile"));
-    if (e.target.closest("[data-goto-fixed]")) { closeSheet(); expView = "fixed"; state.tab = "expenses"; render(); return; }
+    if (e.target.closest("[data-goto-fixed]")) { closeSheet(); expView = "recurring"; state.tab = "expenses"; saveCollapse("rec-fixed", true); render(); return; }
+    const topBtn = e.target.closest("[data-spend-top]");
+    if (topBtn) {
+      const t = topBtn.getAttribute("data-spend-top");
+      if (t === "recurring") expView = "recurring";
+      else if (expView === "recurring" || expView === "fixed") expView = lastSpendView;
+      render();
+      return;
+    }
+    const rcAdd = e.target.closest("[data-recurring-add]");
+    if (rcAdd) { openAddOverlay(rcAdd.getAttribute("data-recurring-add")); return; }
     const expViewBtn = e.target.closest("[data-exp-view]");
     if (expViewBtn) {
       expView = expViewBtn.getAttribute("data-exp-view");
+      if (expView === "fixed") expView = "recurring";
+      if (expView !== "recurring") lastSpendView = expView;
       render();
       return;
     }
@@ -9308,13 +9380,14 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
     exportCsv: exportCsv,
     openReceiptConfirm: openReceiptConfirm,
     openSubSheet: openSubSheet,
-    switchTab: function (tab) { state.tab = tab; render(); },
+    switchTab: function (tab) { if (tab === "subs") { state.tab = "expenses"; expView = "recurring"; } else state.tab = tab; render(); },
+    openRecurring: function (section) { state.tab = "expenses"; expView = "recurring"; if (section === "subs" || section === "subscriptions") saveCollapse("rec-subs", true); if (section === "fixed") saveCollapse("rec-fixed", true); render(); },
     setMonth: function (ym) { state.selectedMonth = ym; persist(); render(); },
     taxLiveFor: taxLiveFor,
     openIncomeSheet: function (i) { openIncomeSheet(i || { name: "", amount: "", frequency: "bi-weekly", type: "salary", nextPayment: todayISO() }); },
     openTaxes: function (seg) { taxSeg = seg || "income"; state.tab = "taxes"; render(); },
     setTaxInputs: function (o) { Object.assign(taxIn(), o); persist(); render(); },
-    setSpendingView: function (view, mode) { expView = view || "overview"; if (mode) { expMode = mode; if (mode === "year") expYear = selectedYearMonth().year; } state.tab = "expenses"; render(); },
+    setSpendingView: function (view, mode) { expView = view === "fixed" ? "recurring" : (view || "overview"); if (expView !== "recurring") lastSpendView = expView; if (mode) { expMode = mode; if (mode === "year") expYear = selectedYearMonth().year; } state.tab = "expenses"; render(); },
     setHideAmounts: setHideAmounts,
     togglePrivacy: togglePrivacy,
     parseReceiptText: L.parseReceiptText,
@@ -9403,7 +9476,8 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
     }, 700);
   }
 
-  /* ---- spare:// deep links (widgets): spare://grocery/add?list=ID, spare://grocery/photo?list=ID, spare://grocery, spare://home ---- */
+  /* ---- spare:// deep links (widgets): spare://grocery/add?list=ID, spare://grocery/photo?list=ID, spare://grocery, spare://home,
+     spare://subs (or spare://subscriptions, spare://recurring) -> Spending > Recurring > Subscriptions ---- */
   let pendingDeepLink = null, deepLinkTimer = null;
   function parseDeepLink(url) {
     const m = /^spare:\/\/([a-z]+)\/?([a-z]*)\/?(?:\?(.*))?$/i.exec(String(url || "").trim());
@@ -9428,6 +9502,15 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
     const d = pendingDeepLink; pendingDeepLink = null;
     try { closeSheet(); } catch (e) {}
     if (d.host === "home") { state.tab = "home"; render(); return; }
+    if (d.host === "subs" || d.host === "subscriptions" || d.host === "recurring" || (d.host === "spending" && d.action === "recurring")) {
+      state.tab = "expenses"; expView = "recurring";
+      if (d.host !== "recurring" || d.action !== "fixed") saveCollapse("rec-subs", true);
+      if (d.action === "fixed") saveCollapse("rec-fixed", true);
+      render();
+      const target = document.getElementById(d.action === "fixed" ? "rec-fixed" : "rec-subs");
+      if (target && target.scrollIntoView) try { target.scrollIntoView({ block: "nearest" }); } catch (e) {}
+      return;
+    }
     if (d.host !== "grocery") return;
     state.tab = "groceries";
     let t = (state.groceryTrips || []).find(function (x) { return x.id === d.list; }) || latestGroceryTrip();
