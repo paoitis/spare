@@ -1305,6 +1305,18 @@ html.is-locked #app { filter: blur(14px); }
 .gt-name-hint{color:var(--orange,#ff9500);margin:6px 2px 0}
 .gt-barcode{margin:6px 2px 0;font-size:12px}
 .gt-off-attr a{color:inherit;text-decoration:underline}
+/* v17: suggested price (your history or Open Prices), always shown as an estimate the user confirms */
+.gt-suggest{margin:-4px 0 14px}
+.gt-suggest-card{display:block;width:100%;text-align:left;border:1px solid var(--separator);background:var(--fill-subtle);color:var(--text);border-radius:12px;padding:10px 12px;font:inherit;cursor:pointer}
+.gt-suggest-card .gs-k{display:block;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--text-secondary)}
+.gt-suggest-card .gs-main{display:block;font-size:16px;font-weight:600;margin-top:2px}
+.gt-suggest-card .gs-sub{display:block;font-size:13px;color:var(--text-secondary);margin-top:2px}
+.gt-suggest-card .gs-use{display:inline-block;margin-top:8px;font-size:14px;font-weight:700;color:var(--blue)}
+.gt-suggest-card.applied{cursor:default}
+.gt-suggest-card.applied .gs-use{color:var(--text-secondary);font-weight:600}
+.gt-suggest-msg{font-size:13px;color:var(--text-secondary);margin:0 2px}
+.gt-suggest-attr{font-size:11px;color:var(--text-secondary);margin:6px 2px 0}
+.gt-suggest-attr a{color:inherit;text-decoration:underline}
 /* v15: group benefits, match, collapsible sources */
 .gb-grid { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 8px; align-items: center; }
 .gb-grid .gb-h { font-size: 12px; font-weight: 700; color: var(--text-secondary); text-align: center; }
@@ -2122,7 +2134,8 @@ input[type="date"]::-webkit-calendar-picker-indicator { margin: 0; }
             weight: numOrNull(i.weight) == null ? "" : numOrNull(i.weight),
             unit: i.unit === "lb" ? "lb" : "kg",
             thumb: typeof i.thumb === "string" && /^data:image\//.test(i.thumb) ? i.thumb : "",
-            priceSource: i.priceSource === "photo" ? "photo" : "manual",
+            priceSource: i.priceSource === "photo" ? "photo" : (i.priceSource === "suggested" ? "suggested" : "manual"),
+            priceNote: i.priceSource === "suggested" ? String(i.priceNote || "").slice(0, 160) : "",
             loc: sanitizeItemLoc(i.loc),
             barcode: /^\d{8,14}$/.test(String(i.barcode || "")) ? String(i.barcode) : "",
             nameSource: ["barcode", "label", "manual"].indexOf(i.nameSource) >= 0 ? i.nameSource : "",
@@ -2845,6 +2858,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { margin: 0; }
     const after = [0, 1, 5, 15].indexOf(Number(x.lockAfterMin)) >= 0 ? Number(x.lockAfterMin) : 1;
     return {
       lookupStoreNames: x.lookupStoreNames !== false,
+      lookupPrices: x.lookupPrices !== false,               // barcode -> Open Prices (suggested price; only the barcode, and the chain name if needed, is sent)
       lookupProducts: x.lookupProducts !== false,          // barcode -> Open Food Facts (only the number is sent)     // on unless turned off (disclosed in the photo note and More › Privacy)
       appLock: !!x.appLock,
       lockAfterMin: after,
@@ -3304,12 +3318,14 @@ input[type="date"]::-webkit-calendar-picker-indicator { margin: 0; }
 </script>
 
 <script src="taxes.js"></script>
+<script src="prices.js"></script>
 <script id="app-js">
 /* True inside the Spare iPhone app (Capacitor); the native bridge is injected before any page script runs. */
 function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform()); }
 
 (function () {
   const L = window.BudgetLogic;
+  const SP = window.SparePrices;
   const STORAGE_KEY = "spare-budget-app-v1";
 
   /* ---- Storage abstraction ----
@@ -4809,7 +4825,7 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
       if (it.weight === "" || it.weight == null) return money(it.price) + "/" + it.unit + " · tap to enter the weight";
       return it.weight + " " + it.unit + " × " + money(it.price) + "/" + it.unit;
     }
-    return (it.qty > 1 ? it.qty + " × " : "") + money(it.price) + (it.qty > 1 ? " each" : "");
+    return (it.qty > 1 ? it.qty + " × " : "") + money(it.price) + (it.qty > 1 ? " each" : "") + (it.priceSource === "suggested" ? " · estimate" : "");
   }
   function renderGroceryTrip(root) {
     const t = currentTrip();
@@ -4885,6 +4901,7 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
       "</div>" +
       '<div class="form-group"><label>Sold by</label><div class="seg" id="gt-mode"><button type="button" data-gmode="qty" class="' + (w ? "" : "on") + '">Count</button><button type="button" data-gmode="weight" class="' + (w ? "on" : "") + '">Weight (loose produce)</button></div></div>' +
       '<div class="form-group"><label for="f-tprice" id="gt-price-label">' + (w ? "Price per " + esc(it.unit || "kg") : "Price each") + " (" + cur + ')</label><input class="field" id="f-tprice" inputmode="decimal" value="' + esc(it.price === "" || it.price == null ? "" : it.price) + '" placeholder="0.00"></div>' +
+      '<div class="gt-suggest" id="gt-suggest">' + (it.priceSource === "suggested" && it.priceNote ? '<p class="gt-suggest-msg">Estimate: ' + esc(it.priceNote) + '. Change it if the shelf price is different.</p>' : "") + '</div>' +
       '<div class="form-group" id="gt-qty-block"' + (w ? " hidden" : "") + '><label for="f-tqty">Quantity</label><div class="gt-stepper"><button type="button" data-gstep="-1" aria-label="Decrease">−</button><input class="field" id="f-tqty" inputmode="numeric" value="' + esc(it.qty == null ? 1 : it.qty) + '"><button type="button" data-gstep="1" aria-label="Increase">＋</button></div></div>' +
       '<div class="form-group" id="gt-weight-block"' + (w ? "" : " hidden") + '><label for="f-tweight">Weight</label><div class="gt-weight"><input class="field" id="f-tweight" inputmode="decimal" value="' + esc(it.weight === "" || it.weight == null ? "" : it.weight) + '" placeholder="0.00"><div class="seg" id="gt-unit"><button type="button" data-gunit="kg" class="' + (it.unit === "lb" ? "" : "on") + '">kg</button><button type="button" data-gunit="lb" class="' + (it.unit === "lb" ? "on" : "") + '">lb</button></div></div></div>' +
       '<div class="gt-preview" id="gt-preview"></div>' +
@@ -4912,6 +4929,7 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
     sheetContext = { id: it ? it.id : null, mode: draft.mode, unit: draft.unit, thumb: draft.thumb || "", priceSource: draft.priceSource };
     openSheet(it ? "Edit item" : "Add item", (note ? '<p class="scan-error" style="margin-top:0">' + esc(note) + "</p>" : "") + tripItemFormHtml(draft));
     updateTripPreview();
+    if (it && it.barcode && (it.price === "" || it.price == null)) refreshPriceSuggestion();
   }
   function saveTripItem() {
     const t = currentTrip(); if (!t) return;
@@ -4923,9 +4941,14 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
     const nameSource = prev.name === f.name && prev.nameSource ? prev.nameSource : (f.name ? "manual" : "");
     const data = { name: f.name || "Item", nameSource: nameSource, price: f.price, mode: f.mode, unit: f.unit, qty: f.mode === "qty" ? Math.round(f.qty) : 1, weight: f.mode === "weight" ? f.weight : "" };
     if (sheetContext.id) {
-      t.items = t.items.map(function (i) { return i.id === sheetContext.id ? Object.assign({}, i, data, { priceSource: f.price === i.price ? i.priceSource : "manual" }) : i; });
+      t.items = t.items.map(function (i) {
+        if (i.id !== sheetContext.id) return i;
+        const sg = sheetContext.suggest && f.price === sheetContext.suggest.price ? sheetContext.suggest : null;   // only when the user kept the suggested amount
+        const keep = f.price === i.price;
+        return Object.assign({}, i, data, { priceSource: sg ? "suggested" : (keep ? i.priceSource : "manual"), priceNote: sg ? sg.note : (keep && i.priceSource === "suggested" ? (i.priceNote || "") : "") });
+      });
     } else {
-      t.items.push(Object.assign({ id: uid(), thumb: sheetContext.thumb || "", priceSource: "manual" }, data));
+      t.items.push(Object.assign({ id: uid(), thumb: sheetContext.thumb || "", priceSource: "manual", priceNote: "" }, data));
     }
     persist(); closeSheet(); render();
   }
@@ -5069,7 +5092,7 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
     if (changed) {
       persist();
       if (state.tab === "groceries") render();
-      if (sheetMode === "gtitem" && sheetContext && sheetContext.id) refreshPurchasedAt();
+      if (sheetMode === "gtitem" && sheetContext && sheetContext.id) { refreshPurchasedAt(); refreshPriceSuggestion(); }
     }
   }
   window.addEventListener("online", function () { resolvePendingLocations(); });
@@ -5234,6 +5257,124 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
     }
     offCachePut(code, { notFound: true });
     return { notFound: true };
+  }
+
+  /* ---- Suggested price for a scanned barcode: your own history first, then Open Prices (never applied without a tap) ---- */
+  const OP_CACHE_KEY = "spare-op-cache-v1";
+  function opCacheGet(key) { try { return JSON.parse(SpareStore.getItem(OP_CACHE_KEY) || "{}")[key] || null; } catch (e) { return null; } }
+  function opCachePut(key, rec) {
+    try {
+      const c = JSON.parse(SpareStore.getItem(OP_CACHE_KEY) || "{}");
+      c[key] = rec;
+      const keys = Object.keys(c);
+      if (keys.length > 200) keys.sort(function (a, b) { return (c[a].at || 0) - (c[b].at || 0); }).slice(0, keys.length - 200).forEach(function (k) { delete c[k]; });
+      SpareStore.setItem(OP_CACHE_KEY, JSON.stringify(c));
+    } catch (e) {}
+  }
+  function lookupPricesOn() { return !(db.privacy && db.privacy.lookupPrices === false); }
+  async function opFetch(url) {
+    const ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timer = setTimeout(function () { if (ctl) ctl.abort(); }, 8000);
+    try {
+      const res = await fetch(url, { signal: ctl ? ctl.signal : undefined, headers: { Accept: "application/json" } });
+      if (!res.ok) throw new Error("open prices " + res.status);
+      return await res.json();
+    } finally { clearTimeout(timer); }
+  }
+  // -> { cands, stale? } | { offline } | { error }. Sends the barcode (and the chain name only when the first page has no row for your chain).
+  async function openPricesCandidates(code, store) {
+    const key = SP.barcodeKey(code);
+    const cached = opCacheGet(key);
+    const fresh = !!cached && Date.now() - (cached.at || 0) < 864e5;
+    const my = SP.chainFromText(store);
+    const needChain = function (rec) { return !!(my && rec && rec.hasMore && !SP.hasChainMatch(rec.cands, store) && (rec.chains || []).indexOf(my.id) < 0); };
+    if (fresh && !needChain(cached)) return { cands: cached.cands };
+    if (navigator.onLine === false) return cached ? { cands: cached.cands, stale: true } : { offline: true };
+    try {
+      let rec = fresh ? cached : null;
+      if (!rec) {
+        const j = await opFetch(SP.openPricesUrl(code));
+        rec = { at: Date.now(), cands: SP.compactOpenPrices(j), hasMore: Number(j.total || 0) > (Array.isArray(j.items) ? j.items.length : 0), chains: [] };
+      }
+      if (needChain(rec)) {
+        const j2 = await opFetch(SP.openPricesUrl(code, { chainQuery: SP.chainQueryTerm(my), size: 20 }));
+        const seen = {}; rec.cands.forEach(function (c) { seen[c.id] = true; });
+        SP.compactOpenPrices(j2).forEach(function (c) { if (!seen[c.id]) rec.cands.push(c); });
+        rec.chains = (rec.chains || []).concat([my.id]);
+      }
+      opCachePut(key, rec);
+      return { cands: rec.cands };
+    } catch (e) { return cached ? { cands: cached.cands, stale: true } : { error: true }; }
+  }
+  // ctx: { barcode, store, loc, mode, unit, excludeItemId } -> { s } | { none } | { off } | { offline } | { error } | {}
+  async function findPriceSuggestion(ctx) {
+    const hist = SP.suggestFromHistory(state.groceryTrips, ctx);
+    if (hist) return { s: hist };
+    if (ctx.mode === "weight") return {};                       // Open Prices rows are per package, not per kg/lb
+    if (!lookupPricesOn()) return { off: true };
+    if (currencyCodeLabel() !== "CAD") return {};                // Open Prices rows used here are Canadian dollars
+    const r = await openPricesCandidates(ctx.barcode, ctx.store);
+    if (r.offline) return { offline: true };
+    if (r.error) return { error: true };
+    const s = SP.suggestFromOpenPrices(r.cands, ctx);
+    return s ? { s: s, stale: !!r.stale } : { none: true };
+  }
+  function suggestHtml(res) {
+    if (res.s) {
+      const s = res.s, d = SP.describe(s, money);
+      const extra = [];
+      if (s.source === "openprices") {
+        const hasStore = !!(sheetContext && sheetContext.storeText);
+        if (hasStore && !s.chainMatch) extra.push("Different store than yours");
+        else if (s.nearKm != null && s.nearKm > 0 && !hasStore) extra.push("About " + s.nearKm + " km from where you scanned");
+        if (s.sale) extra.push("On sale then");
+        if (s.old) extra.push("Older price");
+        if (res.stale) extra.push("Saved copy (couldn't refresh)");
+      }
+      return '<button type="button" class="gt-suggest-card" id="gt-suggest-use" aria-label="Use suggested price ' + esc(money(s.price)) + '">' +
+        '<span class="gs-k">Suggested price · estimate</span>' +
+        '<span class="gs-main">' + esc(d.line) + '</span>' +
+        '<span class="gs-sub">' + esc(d.detail) + (extra.length ? " · " + esc(extra.join(" · ")) : "") + '</span>' +
+        '<span class="gs-use">Tap to use ' + esc(money(s.price)) + '</span></button>' +
+        (s.source === "openprices" ? '<p class="gt-suggest-attr">Price from <a href="https://prices.openfoodfacts.org/prices/' + Number(s.id) + '" target="_blank" rel="noopener">Open Prices</a> contributors (ODbL). Shelf prices change and vary by store; check the tag.</p>' : "");
+    }
+    if (res.offline) return '<p class="gt-suggest-msg">You\'re offline, so online prices weren\'t checked. Enter the price from the shelf tag.</p>';
+    if (res.error) return '<p class="gt-suggest-msg">Couldn\'t reach Open Prices just now. Enter the price from the shelf tag.</p>';
+    if (res.none) return '<p class="gt-suggest-msg">No saved or online price for this barcode yet. Enter the price from the shelf tag.</p>';
+    return "";
+  }
+  async function refreshPriceSuggestion() {
+    if (sheetMode !== "gtitem" || !sheetContext || !sheetContext.id || sheetContext.suggest) return;
+    const box = document.getElementById("gt-suggest");
+    const f = findItemAnywhere(sheetContext.id);
+    if (!box || !f || !f.item.barcode) return;
+    const priceEl = document.getElementById("f-tprice");
+    if (priceEl && priceEl.value.trim() !== "") return;
+    const id = sheetContext.id, mode = sheetContext.mode, unit = sheetContext.unit;
+    const token = sheetContext.stoken = (sheetContext.stoken || 0) + 1;
+    const store = String(f.trip.store || (f.item.loc && f.item.loc.name) || "").trim();
+    sheetContext.storeText = store;
+    const ctx = { barcode: f.item.barcode, store: store, loc: f.item.loc || null, mode: mode, unit: unit, excludeItemId: id };
+    const hist = SP.suggestFromHistory(state.groceryTrips, ctx);
+    if (!hist && (lookupPricesOn() && mode !== "weight")) box.innerHTML = '<p class="gt-suggest-msg">Looking for a price…</p>';
+    const res = await findPriceSuggestion(ctx);
+    if (sheetMode !== "gtitem" || !sheetContext || sheetContext.id !== id || sheetContext.stoken !== token || sheetContext.suggest) return;
+    const pe = document.getElementById("f-tprice");
+    if (pe && pe.value.trim() !== "") { box.innerHTML = ""; return; }
+    sheetContext.pending = res.s || null;
+    box.innerHTML = suggestHtml(res);
+    if (box.firstChild && box.scrollIntoView) { try { box.scrollIntoView({ block: "nearest", behavior: "smooth" }); } catch (e) { box.scrollIntoView(); } }   // it sits under the Price field, often below the fold on a phone
+  }
+  function applyPriceSuggestion() {
+    const s = sheetContext && sheetContext.pending;
+    const pe = document.getElementById("f-tprice"), box = document.getElementById("gt-suggest");
+    if (!s || !pe || !box) return;
+    const price = parseFloat(s.price.toFixed(2));
+    pe.value = price.toFixed(2);
+    sheetContext.suggest = { price: price, note: SP.sourceNote(s) };
+    sheetContext.pending = null;
+    box.innerHTML = '<div class="gt-suggest-card applied"><span class="gs-k">Estimate added</span><span class="gs-main">' + esc(SP.describe(s, money).line) + '</span><span class="gs-sub">' + esc(SP.sourceNote(s)) + ' · change the price if the shelf tag is different</span></div>';
+    updateTripPreview();
   }
 
   async function handleGroceryPhoto(file) {
@@ -7203,12 +7344,14 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
       "</div>";
     h += '<h2 class="group-title">Grocery barcodes</h2><div class="group">' +
       switchRow("products", "Look up barcodes online", "Sends only the barcode number to Open Food Facts (world.openfoodfacts.org) to get the product name, brand and size. Off: Spare still reads the barcode, and you type the name.", p.lookupProducts) +
+      switchRow("prices", "Look up prices online", "Suggests a price for a scanned barcode from Open Prices (prices.openfoodfacts.org). Sends only the barcode number, plus the store chain name (like Walmart) if the first answer has none for your chain. Never your location. You always confirm the price. Off: Spare only suggests prices from your own lists.", p.lookupPrices) +
       "</div>";
     h += '<h2 class="group-title">Backups</h2><div class="group">' +
       switchRow("encrypt", "Encrypt backups", "Asks for a password when you back up. A forgotten password can't be recovered.", p.encryptBackups) + "</div>";
     h += '<h2 class="group-title">What leaves your device</h2><div class="card"><ul class="priv-list">' +
       "<li><b>OpenStreetMap Nominatim</b>: photo coordinates, only with both location switches on.</li>" +
       "<li><b>Open Food Facts</b> (world.openfoodfacts.org): the barcode number from a grocery photo, only with “Look up barcodes online” on. The product picture in the item editor loads from images.openfoodfacts.org. Product data is © Open Food Facts contributors, ODbL.</li>" +
+      "<li><b>Open Prices</b> (prices.openfoodfacts.org): the barcode number (and a store chain name such as “Walmart”, only when needed) to suggest a price, only with “Look up prices online” on. Your location is never sent; Spare compares it with the store locations in the answer on your device. Prices are © Open Prices contributors, ODbL.</li>" +
       (native ? "<li><b>GitHub Pages</b> (paoitis.github.io): only when you tap “Check for updates”, to read the latest version number.</li>"
               : "<li><b>GitHub Pages</b> (paoitis.github.io): hosts this website; your browser loads the app files and checks for a newer version from there.</li>") +
       "<li><b>jsDelivr</b> (cdn.jsdelivr.net): only if the built-in receipt reader files fail to load, a copy of the reader is downloaded. Your photos are never uploaded; reading happens on the device.</li>" +
@@ -7235,6 +7378,7 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
     if (id === "saveloc") { state.savePhotoLocation = !locationEnabled(); persist(); }
     else if (id === "lookup") { p.lookupStoreNames = !p.lookupStoreNames; persistDb(); if (p.lookupStoreNames) resolvePendingLocations(); }
     else if (id === "products") { p.lookupProducts = !p.lookupProducts; persistDb(); }
+    else if (id === "prices") { p.lookupPrices = !p.lookupPrices; persistDb(); }
     else if (id === "encrypt") { p.encryptBackups = !p.encryptBackups; persistDb(); }
     else if (id === "switcher") { p.hideInSwitcher = !(p.hideInSwitcher || p.appLock); if (p.appLock && !p.hideInSwitcher) p.hideInSwitcher = true; persistDb(); applyPrivacyScreen(); }
     else if (id.indexOf("after-") === 0) { p.lockAfterMin = Number(id.slice(6)); persistDb(); }
@@ -7901,6 +8045,7 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
       return;
     }
     if (sheetMode === "gtitem") {
+      if (e.target.closest("#gt-suggest-use")) { applyPriceSuggestion(); return; }
       const gm = e.target.closest("[data-gmode]");
       if (gm) { sheetContext.mode = gm.getAttribute("data-gmode"); const w = sheetContext.mode === "weight";
         document.querySelectorAll("#gt-mode button").forEach(function (b) { b.classList.toggle("on", b === gm); });
