@@ -1973,7 +1973,7 @@ html { background: var(--bg); }
   }
 
   function defaultGroceryList() {
-    return { name: "Weekly staples", cycle: "weekly", nextDate: toISODate(new Date()), items: [] };
+    return { name: "Weekly", cycle: "weekly", nextDate: toISODate(new Date()), items: [] };
   }
 
   function daysUntil(iso, today) {
@@ -2417,7 +2417,7 @@ html { background: var(--bg); }
     d.fixedExpenses = Array.isArray(data.fixedExpenses) ? data.fixedExpenses : [];
     d.taxInputs = data.taxInputs && typeof data.taxInputs === "object" ? data.taxInputs : {};
     d.grocery = data.grocery && typeof data.grocery === "object"
-      ? { name: String(data.grocery.name || "").slice(0, 60) || "Weekly staples", cycle: data.grocery.cycle === "bi-weekly" ? "bi-weekly" : "weekly", nextDate: data.grocery.nextDate || toISODate(new Date()), items: Array.isArray(data.grocery.items) ? data.grocery.items : [] }
+      ? { name: (String(data.grocery.name || "").trim() === "Weekly staples" ? "Weekly" : String(data.grocery.name || "").slice(0, 60)) || "Weekly", cycle: data.grocery.cycle === "bi-weekly" ? "bi-weekly" : "weekly", nextDate: data.grocery.nextDate || toISODate(new Date()), items: Array.isArray(data.grocery.items) ? data.grocery.items : [] }
       : defaultGroceryList();
     d.groceryTrips = sanitizeGroceryTrips(data.groceryTrips);
     if (data.selectedMonth && /^\d{4}-\d{2}$/.test(data.selectedMonth)) d.selectedMonth = data.selectedMonth;
@@ -4115,7 +4115,7 @@ html { background: var(--bg); }
     const trips = (state.groceryTrips || []).slice().sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
     const staples = (state.grocery && state.grocery.items) || [];
     const est = L.grocerySpendEstimate(state.groceryTrips, new Date(), 12);
-    const staplesName = (state.grocery && state.grocery.name) || "Weekly staples";
+    const staplesName = (state.grocery && state.grocery.name) || "Weekly";
     root.innerHTML =
       '<div class="page-in">' +
       groceryEstimateCardHtml(est) +
@@ -4129,7 +4129,7 @@ html { background: var(--bg); }
           '<svg class="chevron" width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 1l6 6-6 6"/></svg></button>';
       }).join("") + "</div>" :
         '<div class="empty"><h3>No grocery lists yet</h3><p>Tap ＋ List to start one. On the list page, photograph items or shelf tags in the store. Prices on the photo go straight into a running total.</p><button type="button" class="primary" id="btn-add-glist-empty" style="margin-top:12px">Start a list</button></div>') +
-      '<h2 class="group-title">Weekly staples</h2>' +
+      '<h2 class="group-title">Weekly</h2>' +
       '<div class="group"><button type="button" class="row" id="btn-open-staples">' +
         '<span class="glyph" style="background:#FF9500">★</span>' +
         '<span class="grow"><div class="title">' + esc(staplesName) + '</div><div class="sub">Your regular items · reusable list · ' + staples.length + (staples.length === 1 ? " item" : " items") + "</div></span>" +
@@ -4540,18 +4540,18 @@ html { background: var(--bg); }
     state.groceryTrips.push(t);
     groceryTripId = t.id; groceryView = "list";
     persist(); render();
-    showToast("List started from staples — prices are your saved estimates, edit as you shop");
+    showToast("List started from your Weekly list — prices are your saved estimates, edit as you shop");
     const c = document.getElementById("content"); if (c) c.scrollTop = 0;
   }
   async function deleteStaples() {
-    const ok = await confirmDialog("Delete staples list?", "This removes every item in your staples list and resets its name. Your dated grocery lists are not affected. This can't be undone.", "Delete", true);
+    const ok = await confirmDialog("Delete this list?", "This removes every item in your Weekly list and resets its name. Your dated grocery lists are not affected. This can't be undone.", "Delete", true);
     if (!ok) return;
     state.grocery = L.defaultGroceryList();
     persist(); render();
   }
 
   function renderGroceryStaples(root) {
-    setNav("Staples", '<button type="button" class="pill-btn" id="btn-add-gitem">＋ Item</button>');
+    setNav((state.grocery && state.grocery.name) || "Weekly", '<button type="button" class="pill-btn" id="btn-add-gitem">＋ Item</button>');
     const g = state.grocery || L.defaultGroceryList();
     const items = g.items || [];
     const trip = L.groceryTripTotal(items);
@@ -4587,12 +4587,12 @@ html { background: var(--bg); }
     root.innerHTML =
       '<button type="button" class="back-link" id="btn-gstaples-back"><svg width="9" height="15" viewBox="0 0 9 15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 1.5 1.5 7.5l6 6"/></svg> Shopping lists</button>' +
       '<div class="card" style="margin-bottom:14px">' +
-        '<div class="form-group" style="margin-bottom:8px"><label for="staples-name">List name</label><input class="field" id="staples-name" maxlength="60" value="' + esc(g.name || "Weekly staples") + '" autocomplete="off"></div>' +
+        '<div class="form-group" style="margin-bottom:8px"><label for="staples-name">List name</label><input class="field" id="staples-name" maxlength="60" value="' + esc(g.name || "Weekly") + '" autocomplete="off"></div>' +
         '<p class="sub" style="margin:0">Your regular items · reusable list. Tap an item to edit or delete it, or use ＋ Item to add one.</p>' +
       "</div>" +
       '<button type="button" class="primary" id="btn-staples-to-list" style="margin-bottom:14px"' + (items.length ? "" : " disabled") + '>Start a grocery list from these items</button>' +
-      (items.length ? '<div class="group" style="padding-bottom:6px">' + listHtml + "</div>" : '<div class="empty"><h3>Your staples list is empty</h3><p>Add the items you buy regularly. Tap ＋ Item to add one.</p></div>') +
-      '<button type="button" class="destructive" id="btn-delete-staples">Delete staples list</button>';
+      (items.length ? '<div class="group" style="padding-bottom:6px">' + listHtml + "</div>" : '<div class="empty"><h3>Your Weekly list is empty</h3><p>Add the items you buy regularly. Tap ＋ Item to add one.</p></div>') +
+      '<button type="button" class="destructive" id="btn-delete-staples">Delete this list</button>';
   }
 
   /* ---- Spending: Overview / Variable / Fixed ---- */
@@ -6783,7 +6783,7 @@ html { background: var(--bg); }
 
   document.getElementById("sheet-body").addEventListener("input", function () { if (sheetMode === "gtitem") updateTripPreview(); });
   document.getElementById("content").addEventListener("change", function (e) {
-    if (e.target && e.target.id === "staples-name") { state.grocery.name = e.target.value.trim().slice(0, 60) || "Weekly staples"; e.target.value = state.grocery.name; persist(); render(); return; }
+    if (e.target && e.target.id === "staples-name") { state.grocery.name = e.target.value.trim().slice(0, 60) || "Weekly"; e.target.value = state.grocery.name; persist(); render(); return; }
     const t = currentTrip();
     if (!t || !e.target) return;
     if (e.target.id === "gt-date") { if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) t.date = e.target.value; else e.target.value = t.date; persist(); }
