@@ -12,3 +12,11 @@ from `capacitor://localhost`. No service worker is used in the app.
   (`Payload/Spare.app`) for sideloading with Sideloadly. Run it from the Actions tab or push changes here.
 
 Local (Mac) build: `npm ci && npm run sync && npx cap open ios`.
+
+## 1.1 (web v13)
+- Data lives in `Application Support/SpareData/*.json`, written by `SpareNative.writeKey` with
+  `NSFileProtectionComplete` set per file (no Data Protection entitlement needed, so free-account sideloading works).
+  Included in device backups. First launch copies the 1.0 WebView localStorage data across, reads it back to verify,
+  and removes the old copy only on a later launch.
+- App lock: `LAContext.deviceOwnerAuthentication` (Face ID / Touch ID with passcode fallback), app-switcher blur.
+- Universal (iPhone + iPad), all iPad orientations, iPhone portrait + landscape (wide layout from 600 px).

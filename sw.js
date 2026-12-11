@@ -1,5 +1,5 @@
 /* Spare service worker: offline app shell + lazily cached receipt-reader (Tesseract) files. */
-const VERSION = "spare-web-v12";
+const VERSION = "spare-web-v13";
 const SHELL_CACHE = VERSION + "-shell";
 const OCR_CACHE = "spare-ocr-v1"; // not tied to the app version, so the big reader files are downloaded once
 
@@ -11,7 +11,8 @@ const SHELL = [
   "./manifest.webmanifest",
   "./icons/apple-touch-icon.png",
   "./icons/icon-192.png",
-  "./icons/icon-512.png"
+  "./icons/icon-512.png",
+  "./privacy.html"
 ];
 const OCR = [
   "./vendor/tesseract/tesseract.min.js",

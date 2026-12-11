@@ -10,7 +10,7 @@ const src = candidates.find((p) => existsSync(resolve(p, "index.html")) && exist
 if (!src) { console.error("Spare web files not found in", candidates); process.exit(1); }
 const out = resolve(root, "www");
 rmSync(out, { recursive: true, force: true }); mkdirSync(out, { recursive: true });
-for (const f of ["index.html", "pwa.js", "taxes.js", "manifest.webmanifest", "version.json", "icons", "vendor"]) {
+for (const f of ["index.html", "pwa.js", "taxes.js", "manifest.webmanifest", "version.json", "privacy.html", "icons", "vendor"]) {
   if (existsSync(resolve(src, f))) cpSync(resolve(src, f), resolve(out, f), { recursive: true });
 }
 // The service worker is not used in the native app (files are already local); it is not copied.

@@ -26,6 +26,8 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>Spare uses the camera so you can take photos of receipts and grocery items. The photos are read on your phone to fill in prices.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Spare uses Face ID to unlock the app when you turn on App lock in More › Privacy.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>When you take a grocery photo, Spare saves where you bought it, so you know which store to go back to for a return. You can turn this off in More.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
@@ -41,11 +43,15 @@
 	<array>
 		<string>arm64</string>
 	</array>
+	<key>UIRequiresFullScreen</key>
+	<false/>
 	<key>UIStatusBarStyle</key>
 	<string>UIStatusBarStyleDefault</string>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>UISupportedInterfaceOrientations~ipad</key>
 	<array>

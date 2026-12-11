@@ -1254,6 +1254,51 @@ html { background: var(--bg); }
 .tile:focus-visible .tile-icon { outline: 3px solid var(--accent); outline-offset: 2px; }
 .tile-label { font-size: 11.5px; font-weight: 600; line-height: 1.2; text-align: center; max-width: 100%; color: var(--text); overflow-wrap: anywhere; }
 .home-tile-detail .group-title:first-child { margin-top: 0; }
+/* ===== App lock + privacy (v13) ===== */
+.app-lock { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; padding: 24px;
+  background: color-mix(in srgb, var(--bg) 82%, transparent); -webkit-backdrop-filter: blur(30px) saturate(160%); backdrop-filter: blur(30px) saturate(160%); }
+html.is-locked #app { filter: blur(14px); }
+.app-lock-inner { max-width: 340px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.app-lock-inner img { border-radius: 20px; box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+.app-lock-inner h2 { margin: 8px 0 0; font-size: 24px; font-weight: 800; letter-spacing: -0.4px; }
+.app-lock-inner p { margin: 0; color: var(--text-secondary); font-size: 15px; line-height: 1.4; }
+.app-lock-inner .primary { margin-top: 14px; min-width: 240px; height: 50px; border-radius: 25px; color: #fff; font-size: 17px; font-weight: 650; }
+.app-lock-err { color: var(--red) !important; font-size: 14px !important; }
+.priv-list { margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.45; color: var(--text-secondary); }
+.priv-list li + li { margin-top: 6px; }
+.priv-list b { color: var(--text); font-weight: 650; }
+.lock-after button.on { color: var(--text); font-weight: 650; }
+
+/* ===== Wide screens: unfolded iPhone Duo, iPad, Split View, desktop (v13) ===== */
+@media (min-width: 600px) {
+  #app { max-width: none; box-shadow: none; }
+  .nav, #content { width: 100%; max-width: 780px; margin-left: auto; margin-right: auto; }
+  .status-bar { padding-left: max(24px, calc(50% - 366px)); padding-right: max(24px, calc(50% - 366px)); }
+  .tabbar { max-width: 560px; margin: 0 auto; }
+  .fab { right: max(18px, calc(50% - 372px)); }
+  .tile-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px 10px; }
+  .sheet { max-width: 640px; }
+  .update-banner { max-width: 560px; margin-left: auto; margin-right: auto; }
+}
+@media (min-width: 600px) {
+  /* Sheets become centered modals instead of full-width bottom sheets. */
+  .sheet {
+    top: 50%; bottom: auto; left: 50%; right: auto; margin: 0;
+    width: min(620px, calc(100% - 40px)); max-width: none; max-height: min(88%, 920px);
+    border-radius: 22px; box-shadow: 0 24px 80px rgba(0,0,0,.35);
+    transform: translate(-50%, -46%) scale(.98); opacity: 0; pointer-events: none;
+    transition: transform .3s cubic-bezier(.2,.8,.2,1), opacity .22s ease;
+  }
+  .sheet.show { transform: translate(-50%, -50%); opacity: 1; pointer-events: auto; }
+  .sheet-handle { display: none; }
+  .sheet-head { padding-top: 14px; }
+}
+@media (min-width: 1000px) {
+  .nav, #content { max-width: 920px; }
+  .status-bar { padding-left: max(24px, calc(50% - 436px)); padding-right: max(24px, calc(50% - 436px)); }
+  .fab { right: max(18px, calc(50% - 442px)); }
+  .tile-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+}
 </style>
 </head>
 <body>
@@ -2560,7 +2605,21 @@ html { background: var(--bg); }
       affiliateDisclosure: !!(parsed && parsed.affiliateDisclosure),
       signupBonusOverrides: sanitizeBonusOverrides(parsed && parsed.signupBonusOverrides),
       customSignupOffers: (parsed && Array.isArray(parsed.customSignupOffers) ? parsed.customSignupOffers : []).map(sanitizeCustomOffer).filter(Boolean),
-      ownerEditSignup: !!(parsed && parsed.ownerEditSignup)
+      ownerEditSignup: !!(parsed && parsed.ownerEditSignup),
+      privacy: sanitizePrivacy(parsed && parsed.privacy)
+    };
+  }
+
+  /* Device-level privacy settings (stored with the household data). */
+  function sanitizePrivacy(p) {
+    const x = p && typeof p === "object" ? p : {};
+    const after = [0, 1, 5, 15].indexOf(Number(x.lockAfterMin)) >= 0 ? Number(x.lockAfterMin) : 1;
+    return {
+      lookupStoreNames: x.lookupStoreNames !== false,     // on unless turned off (disclosed in the photo note and More › Privacy)
+      appLock: !!x.appLock,
+      lockAfterMin: after,
+      hideInSwitcher: x.hideInSwitcher !== false,
+      encryptBackups: x.encryptBackups !== false
     };
   }
 
@@ -2573,7 +2632,81 @@ html { background: var(--bg); }
     store.signupBonusOverrides = f.signupBonusOverrides;
     store.customSignupOffers = f.customSignupOffers;
     store.ownerEditSignup = f.ownerEditSignup;
+    store.privacy = f.privacy;
     return store;
+  }
+
+  /* ---- Saved-data schema versions ----
+     dataVersion 0: one profile at the top level (first releases, before household profiles)
+     dataVersion 1: { version: 2, profiles: [...] } without a dataVersion field (web v2-v12, iOS app 1.0)
+     dataVersion 2: profiles normalized (income entries, savings, fixed bills, grocery lists, "Weekly staples" -> "Weekly")
+     dataVersion 3: device privacy settings (store-name lookup, app lock, backup encryption)
+     Migrations run in order on every load and are idempotent (running them again changes nothing). */
+  const DATA_VERSION = 3;
+  function detectDataVersion(parsed) {
+    if (!parsed || typeof parsed !== "object") return null;
+    if (typeof parsed.dataVersion === "number" && isFinite(parsed.dataVersion)) return parsed.dataVersion;
+    if (Array.isArray(parsed.profiles) && parsed.profiles.length) return 1;
+    if (isLegacyV1(parsed)) return 0;
+    return null;
+  }
+  const DATA_MIGRATIONS = [
+    { to: 1, name: "single profile -> household profiles", run: function (d, today) { return Object.assign(migrateStorage(d, today), { privacy: d.privacy }); } },
+    { to: 2, name: "normalize profiles", run: function (d, today) { return Object.assign(migrateStorage(d, today), { privacy: d.privacy }); } },
+    { to: 3, name: "privacy settings", run: function (d) { d.privacy = sanitizePrivacy(d.privacy); return d; } }
+  ];
+  function migrateData(parsed, today) {
+    const from = detectDataVersion(parsed);
+    let d;
+    if (from === null) d = migrateStorage(null, today);           // nothing saved (or unreadable): fresh household
+    else {
+      d = JSON.parse(JSON.stringify(parsed));
+      DATA_MIGRATIONS.forEach(function (m) { if (from < m.to) d = m.run(d, today); });
+      d = migrateStorage(d, today);                                 // always re-validate the shape (idempotent)
+    }
+    d.privacy = sanitizePrivacy(d.privacy);
+    d.dataVersion = Math.max(DATA_VERSION, from || 0);              // never lower a newer version's marker
+    return d;
+  }
+
+  /* ---- Password-encrypted backups: PBKDF2-SHA256 -> AES-256-GCM (Web Crypto). Format is versioned. ---- */
+  const BACKUP_FORMAT = "spare-backup-encrypted";
+  const BACKUP_ITERATIONS = 600000;
+  function b64FromBytes(bytes) { let s = ""; const b = new Uint8Array(bytes); for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); }
+  function bytesFromB64(str) { const s = atob(String(str || "")); const out = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i); return out; }
+  function cryptoAvailable() { return !!(globalThis.crypto && globalThis.crypto.subtle && globalThis.crypto.getRandomValues); }
+  async function backupKey(password, salt, iterations) {
+    const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(String(password)), "PBKDF2", false, ["deriveKey"]);
+    return crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: salt, iterations: iterations }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+  }
+  function isEncryptedBackup(obj) { return !!(obj && obj.format === BACKUP_FORMAT); }
+  async function encryptBackup(plainText, password, opts) {
+    if (!cryptoAvailable()) throw new Error("crypto-unavailable");
+    if (!password || String(password).length < 8) throw new Error("password-too-short");
+    const iterations = (opts && opts.iterations) || BACKUP_ITERATIONS;
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const key = await backupKey(password, salt, iterations);
+    const header = { app: "spare", format: BACKUP_FORMAT, formatVersion: 1,
+      kdf: { name: "PBKDF2", hash: "SHA-256", iterations: iterations, salt: b64FromBytes(salt) },
+      cipher: { name: "AES-GCM", keyLength: 256, iv: b64FromBytes(iv), tagLength: 128 },
+      savedAt: (opts && opts.savedAt) || new Date().toISOString() };
+    const aad = new TextEncoder().encode("spare-backup-v1");
+    const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv: iv, additionalData: aad, tagLength: 128 }, key, new TextEncoder().encode(String(plainText)));
+    header.data = b64FromBytes(ct);
+    return header;
+  }
+  async function decryptBackup(obj, password) {
+    if (!isEncryptedBackup(obj)) throw new Error("not-encrypted");
+    if (obj.formatVersion !== 1) throw new Error("unsupported-version");
+    if (!cryptoAvailable()) throw new Error("crypto-unavailable");
+    const it = Number(obj.kdf && obj.kdf.iterations);
+    if (!(it >= 1000 && it <= 10000000)) throw new Error("bad-file");
+    try {
+      const key = await backupKey(password, bytesFromB64(obj.kdf.salt), it);
+      const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytesFromB64(obj.cipher.iv), additionalData: new TextEncoder().encode("spare-backup-v1"), tagLength: 128 }, key, bytesFromB64(obj.data));
+      return new TextDecoder().decode(pt);
+    } catch (e) { throw new Error("wrong-password"); }
   }
 
   const FREE_PROFILE_LIMIT = 2;
@@ -2835,6 +2968,17 @@ html { background: var(--bg); }
     extractLegacyData: extractLegacyData,
     isLegacyV1: isLegacyV1,
     migrateStorage: migrateStorage,
+    DATA_VERSION: DATA_VERSION,
+    DATA_MIGRATIONS: DATA_MIGRATIONS,
+    detectDataVersion: detectDataVersion,
+    migrateData: migrateData,
+    sanitizePrivacy: sanitizePrivacy,
+    BACKUP_FORMAT: BACKUP_FORMAT,
+    BACKUP_ITERATIONS: BACKUP_ITERATIONS,
+    cryptoAvailable: cryptoAvailable,
+    isEncryptedBackup: isEncryptedBackup,
+    encryptBackup: encryptBackup,
+    decryptBackup: decryptBackup,
     pinPayload: pinPayload,
     hashPin: hashPin,
     verifyPin: verifyPin,
@@ -2933,11 +3077,109 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
 (function () {
   const L = window.BudgetLogic;
   const STORAGE_KEY = "spare-budget-app-v1";
+
+  /* ---- Storage abstraction ----
+     Website: localStorage (unchanged). iPhone/iPad app: a file per key in Application Support written by the native
+     SpareNative plugin with iOS Data Protection (NSFileProtectionComplete). Reads are cached in memory so the rest of
+     the app stays synchronous; writes go to disk right away, in order, and are retried if a write fails.
+     First launch of the app build with native storage: the data the earlier build kept in WKWebView localStorage is
+     copied to the native file, read back and compared; only after a later launch reads the native copy successfully
+     is the old localStorage copy removed. If anything fails, the app keeps using localStorage so nothing is lost. */
+  function nativeCall(method, opts) { return window.Capacitor.nativePromise("SpareNative", method, opts || {}); }
+  const SpareStore = (function () {
+    const MIG = "spare-native-migrated:";
+    const cache = {};
+    const chains = {};
+    const dirty = {};
+    let mode = "local", info = { mode: "local", migrated: [], cleaned: [], fallback: null };
+    function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+    function isLocked(e) { return /locked/i.test(String((e && (e.code || e.message)) || e)); }
+    async function readNative(key) {
+      for (let i = 0; ; i++) {
+        try { return await nativeCall("readKey", { key: key }); }
+        catch (e) { if (isLocked(e) && i < 900) { await sleep(1000); continue; } throw e; }   // device locked (prewarm): wait, never treat as empty
+      }
+    }
+    async function writeNative(key, value) {
+      await nativeCall("writeKey", { key: key, value: value });
+      const back = await readNative(key);
+      if (!back || !back.exists || back.value !== value) throw new Error("verify-failed");
+    }
+    async function init(keys) {
+      if (!(isNativeApp() && window.Capacitor && window.Capacitor.nativePromise)) { mode = "local"; return info; }
+      try {
+        const plan = [];
+        for (let i = 0; i < keys.length; i++) {
+          const key = keys[i];
+          const r = await readNative(key);
+          let ls = null; try { ls = localStorage.getItem(key); } catch (e) {}
+          let marker = null; try { marker = localStorage.getItem(MIG + key); } catch (e) {}
+          if (r && r.exists && ls != null && !marker) {
+            // A native file without a completed-migration marker (an earlier attempt failed verification):
+            // the WebView copy is still the source of truth, so copy it again.
+            await writeNative(key, ls);
+            cache[key] = ls;
+            try { localStorage.setItem(MIG + key, "verified:" + Date.now()); } catch (e) {}
+            info.migrated.push(key);
+          } else if (r && r.exists) {
+            cache[key] = r.value;
+            // Native copy was verified on an earlier launch and read fine now: the old WebView copy can go.
+            if (ls != null && marker && marker.indexOf("verified:") === 0) plan.push(key);
+          } else if (ls != null) {
+            await writeNative(key, ls);
+            cache[key] = ls;
+            try { localStorage.setItem(MIG + key, "verified:" + Date.now()); } catch (e) {}
+            info.migrated.push(key);
+          }
+        }
+        plan.forEach(function (key) { try { localStorage.removeItem(key); localStorage.setItem(MIG + key, "done:" + Date.now()); info.cleaned.push(key); } catch (e) {} });
+        mode = "native";
+      } catch (e) {
+        mode = "local"; info.fallback = String((e && e.message) || e);
+        Object.keys(cache).forEach(function (k) { delete cache[k]; });
+      }
+      info.mode = mode;
+      return info;
+    }
+    function queueWrite(key, value, remove) {
+      const prev = chains[key] || Promise.resolve();
+      chains[key] = prev.then(function () {
+        return (remove ? nativeCall("removeKey", { key: key }) : nativeCall("writeKey", { key: key, value: value })).then(function () { delete dirty[key]; });
+      }).catch(function () { dirty[key] = true; });
+      return chains[key];
+    }
+    return {
+      init: init,
+      mode: function () { return mode; },
+      info: function () { return info; },
+      getItem: function (key) {
+        if (mode === "native") return Object.prototype.hasOwnProperty.call(cache, key) ? cache[key] : null;
+        return localStorage.getItem(key);
+      },
+      setItem: function (key, value) {
+        value = String(value);
+        if (mode === "native") { cache[key] = value; queueWrite(key, value, false); return; }
+        localStorage.setItem(key, value);
+      },
+      removeItem: function (key) {
+        if (mode === "native") { delete cache[key]; queueWrite(key, null, true); return; }
+        localStorage.removeItem(key);
+      },
+      // Retry writes that failed (for example while the phone was locked).
+      flush: function () {
+        if (mode !== "native") return Promise.resolve();
+        Object.keys(dirty).forEach(function (k) { if (Object.prototype.hasOwnProperty.call(cache, k)) queueWrite(k, cache[k], false); });
+        return Promise.all(Object.keys(chains).map(function (k) { return chains[k]; }));
+      },
+      whenWritten: function () { return Promise.all(Object.keys(chains).map(function (k) { return chains[k]; })); }
+    };
+  })();
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") SpareStore.flush(); });
   let dateFmt = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "short", day: "numeric" });
   let monthFmt = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "long" });
   let weekdayFmt = new Intl.DateTimeFormat("en-CA", { weekday: "short" });
 
-  const db = { version: 2, currentProfileId: null, profiles: [], premium: false, premiumPlan: null, lastPremiumPlan: null, affiliateDisclosure: false, signupBonusOverrides: {}, customSignupOffers: [], ownerEditSignup: false };
+  const db = { version: 2, dataVersion: L.DATA_VERSION, privacy: L.sanitizePrivacy({}), currentProfileId: null, profiles: [], premium: false, premiumPlan: null, lastPremiumPlan: null, affiliateDisclosure: false, signupBonusOverrides: {}, customSignupOffers: [], ownerEditSignup: false };
   let sessionUnlocked = false;
   let gateView = "picker";
   let gateCtx = {};
@@ -3090,8 +3332,10 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
     }
   }
   function persistDbRaw() {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+    SpareStore.setItem(STORAGE_KEY, JSON.stringify({
       version: 2,
+      dataVersion: db.dataVersion || L.DATA_VERSION,
+      privacy: L.sanitizePrivacy(db.privacy),
       currentProfileId: db.currentProfileId,
       profiles: db.profiles,
       premium: !!db.premium,
@@ -3106,10 +3350,20 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
 
   function load() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      const parsed = raw ? JSON.parse(raw) : null;
-      const migrated = L.migrateStorage(parsed, new Date());
+      const raw = SpareStore.getItem(STORAGE_KEY);
+      let parsed = null;
+      if (raw) {
+        try { parsed = JSON.parse(raw); }
+        catch (pe) {
+          // Never silently overwrite unreadable data: keep a copy next to it first.
+          try { SpareStore.setItem(STORAGE_KEY + "-unreadable-" + Date.now(), raw); } catch (e2) {}
+          throw pe;
+        }
+      }
+      const migrated = L.migrateData(parsed, new Date());
       db.version = 2;
+      db.dataVersion = migrated.dataVersion;
+      db.privacy = L.sanitizePrivacy(migrated.privacy);
       db.currentProfileId = migrated.currentProfileId;
       db.profiles = migrated.profiles;
       db.premium = !!migrated.premium;
@@ -4457,20 +4711,20 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
     const app = document.getElementById("app") || document.body;
     const el = document.createElement("div");
     el.id = "loc-explain"; el.className = "update-banner loc-explain"; el.setAttribute("role", "status");
-    el.innerHTML = '<span>Spare saves where each grocery photo was taken, so you can show where it was bought if you need to return it. Only asked when you add a photo. You can turn this off in More › Save photo location.</span><button type="button" id="loc-explain-ok">Got it</button>';
+    el.innerHTML = '<span>Spare saves where each grocery photo was taken (on this device), so you can show where it was bought if you need to return it. To show the store name, the coordinates are sent to OpenStreetMap Nominatim, only to look up the store name and address. Turn either off in More › Privacy.</span><button type="button" id="loc-explain-ok">Got it</button>';
     app.appendChild(el);
     el.querySelector("button").addEventListener("click", dismissExplainLocation);
     setTimeout(dismissExplainLocation, 12000);
   }
   function geoCacheGet(lat, lon) {
-    try { const c = JSON.parse(localStorage.getItem(GEO_CACHE_KEY) || "{}"); return c[lat.toFixed(4) + "," + lon.toFixed(4)] || null; } catch (e) { return null; }
+    try { const c = JSON.parse(SpareStore.getItem(GEO_CACHE_KEY) || "{}"); return c[lat.toFixed(4) + "," + lon.toFixed(4)] || null; } catch (e) { return null; }
   }
   function geoCachePut(lat, lon, place) {
     try {
-      const c = JSON.parse(localStorage.getItem(GEO_CACHE_KEY) || "{}");
+      const c = JSON.parse(SpareStore.getItem(GEO_CACHE_KEY) || "{}");
       c[lat.toFixed(4) + "," + lon.toFixed(4)] = place;
       const keys = Object.keys(c); if (keys.length > 300) keys.slice(0, keys.length - 300).forEach(function (k) { delete c[k]; });
-      localStorage.setItem(GEO_CACHE_KEY, JSON.stringify(c));
+      SpareStore.setItem(GEO_CACHE_KEY, JSON.stringify(c));
     } catch (e) {}
   }
   async function reverseGeocode(lat, lon) {
@@ -4497,8 +4751,9 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
     item.loc.resolved = true;
     if (!trip.store && item.loc.name) trip.store = item.loc.name;   // auto-fill only if the list has no store name yet; stays editable
   }
+  function lookupStoreNamesOn() { return !(db.privacy && db.privacy.lookupStoreNames === false); }
   async function resolvePendingLocations() {
-    if (geocodeBusy || navigator.onLine === false) return;
+    if (geocodeBusy || navigator.onLine === false || !lookupStoreNamesOn()) return;
     const todo = allTripItems().filter(function (x) { return !x.item.loc.resolved; });
     if (!todo.length) return;
     geocodeBusy = true;
@@ -5770,6 +6025,10 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
         '<span><div class="title">Save photo location</div><div class="sub">Saves where a grocery photo was taken with the item, so you can show where it was bought if you need to return it. Only requested when you add a photo. On by default.</div></span>' +
         '<span class="switch' + (locationEnabled() ? " on" : "") + '" aria-hidden="true"><i></i></span>' +
       '</button></div>' +
+      '<h2 class="group-title">Privacy</h2>' +
+      '<div class="group"><button type="button" class="row" id="btn-open-privacy"><span class="glyph" style="background:#5856D6"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg></span>' +
+        '<span class="grow"><div class="title">Privacy</div><div class="sub">' + (isNativeApp() ? "App lock, location, backups, what leaves your device" : "Location, backups, what leaves your device") + '</div></span>' +
+        '<svg class="chevron" width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 1l6 6-6 6"/></svg></button></div>' +
       '<h2 class="group-title">Data</h2>' +
       '<div class="footer-actions">' +
         '<button type="button" class="ghost-btn" id="btn-sample">Load sample data</button>' +
@@ -6391,17 +6650,160 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
       }
     };
   }
-  function backupAll() {
+  /* ---- More › Privacy ---- */
+  const PRIVACY_POLICY_URL = "https://paoitis.github.io/spare/privacy.html";
+  let biometryCache = null;
+  function switchRow(id, title, sub, on, extraAttr) {
+    return '<button type="button" class="toggle-row" data-priv="' + id + '" id="priv-' + id + '" role="switch" aria-checked="' + (on ? "true" : "false") + '" style="width:100%;text-align:left"' + (extraAttr || "") + '>' +
+      '<span><div class="title">' + esc(title) + '</div><div class="sub">' + sub + '</div></span>' +
+      '<span class="switch' + (on ? " on" : "") + '" aria-hidden="true"><i></i></span></button>';
+  }
+  function privacyHtml() {
+    const p = L.sanitizePrivacy(db.privacy);
+    const native = isNativeApp();
+    const bio = biometryCache || {};
+    const bioName = bio.biometry === "faceID" ? "Face ID" : bio.biometry === "touchID" ? "Touch ID" : bio.biometry === "opticID" ? "Optic ID" : "";
+    const st = SpareStore.info();
+    let h = '<div class="card privacy-card"><div class="title" style="font-weight:650;margin-bottom:6px">Your data stays on this device</div>' +
+      '<div class="sub">No account, no analytics, no ads, no tracking. Nothing you enter is sent to Seton Games. ' +
+      (native ? (SpareStore.mode() === "native" ? "The app keeps your data in a protected file that iOS encrypts and only opens while your device is unlocked." : "The app is using its fallback storage (" + esc(st.fallback || "native storage unavailable") + ").")
+              : "The website keeps your data in this browser's storage on this device.") +
+      " Back up regularly: if you delete the app, its data is deleted too.</div></div>";
+    if (native) {
+      h += '<h2 class="group-title">App lock</h2><div class="group">' +
+        switchRow("applock", "Lock Spare", (bioName ? esc(bioName) + " or your device passcode" : "Your device passcode (Face ID / Touch ID when set up)") + " is needed to open Spare.", p.appLock) +
+        "</div>" +
+        (p.appLock ? '<div class="seg lock-after" role="group" aria-label="Lock after" style="margin-top:10px;display:flex">' + [[0, "Immediately"], [1, "1 min"], [5, "5 min"], [15, "15 min"]].map(function (o) {
+          return '<button type="button" data-priv="after-' + o[0] + '" class="' + (p.lockAfterMin === o[0] ? "on" : "") + '" style="flex:1;padding:8px 4px;font-size:13px">' + o[1] + "</button>";
+        }).join("") + '</div><p class="hint">Locks when you open Spare, and after it has been in the background this long.</p>' : "") +
+        '<div class="group" style="margin-top:10px">' + switchRow("switcher", "Hide in app switcher", "Blurs Spare's screen in the app switcher so amounts aren't visible.", p.hideInSwitcher || p.appLock) + "</div>";
+    } else {
+      h += '<h2 class="group-title">App lock</h2><p class="hint" style="margin-top:0">Face ID / passcode lock is part of the Spare iPhone and iPad app. On the website you can add a PIN to a profile (profile picker › edit the profile). A website PIN only hides the profile in this browser; it doesn\'t encrypt anything.</p>';
+    }
+    h += '<h2 class="group-title">Location</h2><div class="group">' +
+      switchRow("saveloc", "Save photo location", "Saves where a grocery photo was taken with the item, on this device, so you can show where it was bought for a return.", locationEnabled()) +
+      switchRow("lookup", "Look up store names online", "Sends the photo's coordinates to OpenStreetMap Nominatim (nominatim.openstreetmap.org) only to get the store name and address. Off: Spare keeps just the coordinates.", p.lookupStoreNames) +
+      "</div>";
+    h += '<h2 class="group-title">Backups</h2><div class="group">' +
+      switchRow("encrypt", "Encrypt backups", "Asks for a password when you back up. A forgotten password can't be recovered.", p.encryptBackups) + "</div>";
+    h += '<h2 class="group-title">What leaves your device</h2><div class="card"><ul class="priv-list">' +
+      "<li><b>OpenStreetMap Nominatim</b>: photo coordinates, only with both location switches on.</li>" +
+      (native ? "<li><b>GitHub Pages</b> (paoitis.github.io): only when you tap “Check for updates”, to read the latest version number.</li>"
+              : "<li><b>GitHub Pages</b> (paoitis.github.io): hosts this website; your browser loads the app files and checks for a newer version from there.</li>") +
+      "<li><b>jsDelivr</b> (cdn.jsdelivr.net): only if the built-in receipt reader files fail to load, a copy of the reader is downloaded. Your photos are never uploaded; reading happens on the device.</li>" +
+      "<li><b>Links you tap</b> (stores, banks, government tax pages, Apple Maps) open in your browser or Maps.</li>" +
+      "</ul></div>" +
+      '<a class="shop-btn" href="' + (native ? PRIVACY_POLICY_URL : "privacy.html") + '" target="_blank" rel="noopener" style="margin-top:12px;display:block;text-align:center">Privacy policy (draft) ↗</a>';
+    return '<div class="privacy-page">' + h + "</div>";
+  }
+  function openPrivacy() {
+    sheetMode = "privacy";
+    sheetContext = {};
+    openSheet("Privacy", privacyHtml(), { hideRight: true, left: "Done" });
+    if (isNativeApp() && !biometryCache) nativeCall("biometryInfo").then(function (r) { biometryCache = r || {}; if (sheetMode === "privacy") document.getElementById("sheet-body").innerHTML = privacyHtml(); }).catch(function () { biometryCache = {}; });
+  }
+  function refreshPrivacy() { if (sheetMode === "privacy") { const b = document.getElementById("sheet-body"); const y = b.scrollTop; b.innerHTML = privacyHtml(); b.scrollTop = y; } }
+  function applyPrivacyScreen() {
+    if (!isNativeApp()) return;
+    const p = L.sanitizePrivacy(db.privacy);
+    nativeCall("setPrivacyScreen", { enabled: !!(p.hideInSwitcher || p.appLock) }).catch(function () {});
+  }
+  async function privacyToggle(id) {
+    db.privacy = L.sanitizePrivacy(db.privacy);
+    const p = db.privacy;
+    if (id === "saveloc") { state.savePhotoLocation = !locationEnabled(); persist(); }
+    else if (id === "lookup") { p.lookupStoreNames = !p.lookupStoreNames; persistDb(); if (p.lookupStoreNames) resolvePendingLocations(); }
+    else if (id === "encrypt") { p.encryptBackups = !p.encryptBackups; persistDb(); }
+    else if (id === "switcher") { p.hideInSwitcher = !(p.hideInSwitcher || p.appLock); if (p.appLock && !p.hideInSwitcher) p.hideInSwitcher = true; persistDb(); applyPrivacyScreen(); }
+    else if (id.indexOf("after-") === 0) { p.lockAfterMin = Number(id.slice(6)); persistDb(); }
+    else if (id === "applock") {
+      if (!p.appLock) {
+        const r = await authenticateUser("Turn on app lock for Spare");
+        if (!r.ok) { showToast(r.message || "App lock was not turned on."); return; }
+        p.appLock = true;
+      } else {
+        const r = await authenticateUser("Turn off app lock for Spare");
+        if (!r.ok) { showToast("App lock is still on."); return; }
+        p.appLock = false;
+      }
+      persistDb(); applyPrivacyScreen();
+    }
+    refreshPrivacy();
+    if (state.tab === "more") render();
+  }
+
+  /* ---- App lock (iPhone/iPad app) ---- */
+  let appLocked = false, hiddenAt = 0, unlocking = false;
+  async function authenticateUser(reason) {
+    if (!isNativeApp()) return { ok: false, message: "Only in the app." };
+    try {
+      const info = biometryCache || (biometryCache = await nativeCall("biometryInfo"));
+      if (info && info.available === false) return { ok: false, message: "Set a passcode on this device first (Settings › Face ID & Passcode)." };
+      const r = await nativeCall("authenticate", { reason: reason });
+      return { ok: !!(r && r.success) };
+    } catch (e) { return { ok: false, message: "Not confirmed." }; }
+  }
+  function lockOn() { return isNativeApp() && !!(db.privacy && db.privacy.appLock); }
+  function showLockScreen() {
+    appLocked = true;
+    let el = document.getElementById("app-lock");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "app-lock"; el.className = "app-lock"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", "Spare is locked");
+      const bio = biometryCache || {};
+      const label = bio.biometry === "faceID" ? "Unlock with Face ID" : bio.biometry === "touchID" ? "Unlock with Touch ID" : "Unlock";
+      el.innerHTML = '<div class="app-lock-inner"><img src="icons/icon-192.png" alt="" width="84" height="84"><h2>Spare is locked</h2><p id="lock-msg">Your budget is protected. Unlock with ' + (bio.biometry === "faceID" ? "Face ID" : bio.biometry === "touchID" ? "Touch ID" : "Face ID, Touch ID") + ' or your device passcode.</p><button type="button" class="primary" id="lock-unlock">' + label + '</button><p class="app-lock-err" id="lock-err" hidden></p></div>';
+      document.body.appendChild(el);
+      el.querySelector("#lock-unlock").addEventListener("click", function () { tryUnlock(); });
+    }
+    el.hidden = false;
+    document.documentElement.classList.add("is-locked");
+  }
+  function hideLockScreen() {
+    appLocked = false;
+    const el = document.getElementById("app-lock");
+    if (el) el.remove();
+    document.documentElement.classList.remove("is-locked");
+  }
+  async function tryUnlock() {
+    if (unlocking) return;
+    unlocking = true;
+    const r = await authenticateUser("Unlock Spare");
+    unlocking = false;
+    if (r.ok) return hideLockScreen();
+    const err = document.getElementById("lock-err");
+    if (err) { err.textContent = r.message || "Not unlocked. Tap to try again."; err.hidden = false; }
+  }
+  function appLockBoot() {
+    applyPrivacyScreen();
+    if (!lockOn()) return;
+    showLockScreen();
+    nativeCall("biometryInfo").then(function (r) { biometryCache = r || {}; }).catch(function () {}).then(function () { hideLockLabelRefresh(); tryUnlock(); });
+  }
+  function hideLockLabelRefresh() {
+    const b = document.getElementById("lock-unlock"); const bio = biometryCache || {};
+    if (b) b.textContent = bio.biometry === "faceID" ? "Unlock with Face ID" : bio.biometry === "touchID" ? "Unlock with Touch ID" : "Unlock";
+    const m = document.getElementById("lock-msg");
+    if (m) m.textContent = "Your budget is protected. Unlock with " + (bio.biometry === "faceID" ? "Face ID or your device passcode." : bio.biometry === "touchID" ? "Touch ID or your device passcode." : "your device passcode.");
+  }
+  document.addEventListener("visibilitychange", function () {
+    if (!lockOn()) return;
+    if (document.visibilityState === "hidden") { hiddenAt = Date.now(); return; }
+    const after = (L.sanitizePrivacy(db.privacy).lockAfterMin || 0) * 60000;
+    if (!appLocked && hiddenAt && Date.now() - hiddenAt >= after) { showLockScreen(); tryUnlock(); }
+  });
+
+  function backupPayloadJson() {
     writeStateToCurrentProfile();
-    const payload = {
-      app: "spare", version: 2, savedAt: new Date().toISOString(),
-      currentProfileId: db.currentProfileId, profiles: db.profiles,
+    return JSON.stringify({
+      app: "spare", version: 2, dataVersion: db.dataVersion || L.DATA_VERSION, savedAt: new Date().toISOString(),
+      currentProfileId: db.currentProfileId, profiles: db.profiles, privacy: L.sanitizePrivacy(db.privacy),
       premium: !!db.premium, premiumPlan: db.premiumPlan, lastPremiumPlan: db.lastPremiumPlan,
       affiliateDisclosure: !!db.affiliateDisclosure, signupBonusOverrides: db.signupBonusOverrides,
       customSignupOffers: db.customSignupOffers, ownerEditSignup: !!db.ownerEditSignup
-    };
-    const json = JSON.stringify(payload, null, 2);
-    const filename = "spare-backup-" + todayISO() + ".json";
+    }, null, 2);
+  }
+  function saveBackupFile(json, filename) {
     try {
       if (window.SpareNative && window.SpareNative.saveFile) { window.SpareNative.saveFile(filename, json, "application/json"); return; }
     } catch (e) {}
@@ -6416,16 +6818,87 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
     document.body.appendChild(a); a.click(); a.remove();
     showToast("Backup saved.");
   }
+  const BACKUP_WARNING = "If you forget this password, the backup can't be opened. Nobody, including Seton Games, can recover it.";
+  function backupAll() {
+    const enc = !(db.privacy && db.privacy.encryptBackups === false);
+    sheetMode = "backup";
+    sheetContext = {};
+    openSheet("Back up all profiles",
+      '<p class="hint" style="margin-top:0">Saves every household profile to one file you keep (Files, AirDrop, email to yourself).</p>' +
+      '<div class="group"><button type="button" class="toggle-row" id="bk-encrypt" role="switch" aria-checked="' + enc + '" style="width:100%;text-align:left">' +
+        '<span><div class="title">Encrypt with a password</div><div class="sub">AES-256-GCM, key from your password (PBKDF2, ' + L.BACKUP_ITERATIONS.toLocaleString("en-CA") + ' rounds). Recommended.</div></span>' +
+        '<span class="switch' + (enc ? " on" : "") + '" aria-hidden="true"><i></i></span></button></div>' +
+      '<div id="bk-pw-wrap"' + (enc ? "" : " hidden") + '>' +
+        '<div class="form-group"><label for="bk-pw">Password (at least 8 characters)</label><input class="field" id="bk-pw" type="password" autocomplete="new-password"></div>' +
+        '<div class="form-group"><label for="bk-pw2">Confirm password</label><input class="field" id="bk-pw2" type="password" autocomplete="new-password"></div>' +
+        '<p class="scan-error" id="bk-warn" style="background:none;padding:0">' + esc(BACKUP_WARNING) + "</p>" +
+      "</div>" +
+      '<p class="scan-error" id="bk-err" hidden></p>',
+      { right: "Save" });
+  }
+  async function saveBackup() {
+    const enc = document.getElementById("bk-encrypt").getAttribute("aria-checked") === "true";
+    const err = document.getElementById("bk-err");
+    const fail = function (m) { err.textContent = m; err.hidden = false; };
+    const json = backupPayloadJson();
+    const day = todayISO();
+    if (!enc) {
+      db.privacy.encryptBackups = false; persistDb();
+      closeSheet();
+      return saveBackupFile(json, "spare-backup-" + day + ".json");
+    }
+    const pw = document.getElementById("bk-pw").value, pw2 = document.getElementById("bk-pw2").value;
+    if (pw.length < 8) return fail("Use at least 8 characters.");
+    if (pw !== pw2) return fail("The two passwords don't match.");
+    if (!L.cryptoAvailable()) return fail("Encryption isn't available here. Turn off encryption to save a plain backup.");
+    try {
+      const right = document.getElementById("sheet-right"); right.textContent = "Saving…";
+      const out = await L.encryptBackup(json, pw);
+      db.privacy.encryptBackups = true; persistDb();
+      closeSheet();
+      saveBackupFile(JSON.stringify(out), "spare-backup-" + day + "-encrypted.json");
+    } catch (e) { fail("Couldn't encrypt the backup."); }
+  }
+  function openRestorePasswordSheet(parsed) {
+    sheetMode = "restore-pw";
+    sheetContext = { parsed: parsed };
+    openSheet("Encrypted backup",
+      '<p class="hint" style="margin-top:0">This backup' + (parsed.savedAt ? " (saved " + esc(String(parsed.savedAt).slice(0, 10)) + ")" : "") + ' is protected with a password.</p>' +
+      '<div class="form-group"><label for="rs-pw">Backup password</label><input class="field" id="rs-pw" type="password" autocomplete="current-password"></div>' +
+      '<p class="scan-error" id="rs-err" hidden></p>' +
+      '<p class="hint">' + esc(BACKUP_WARNING) + "</p>",
+      { right: "Open" });
+  }
+  async function submitRestorePassword() {
+    const ctx = sheetContext; if (!ctx || !ctx.parsed) return;
+    const pw = document.getElementById("rs-pw").value;
+    const err = document.getElementById("rs-err");
+    try {
+      document.getElementById("sheet-right").textContent = "Opening…";
+      const text = await L.decryptBackup(ctx.parsed, pw);
+      closeSheet();
+      return restoreParsedBackup(JSON.parse(text));
+    } catch (e) {
+      document.getElementById("sheet-right").textContent = "Open";
+      err.textContent = e.message === "wrong-password" ? "Wrong password, or the file was changed." : e.message === "crypto-unavailable" ? "Decryption isn't available here." : "Couldn't open this backup.";
+      err.hidden = false;
+    }
+  }
 
   async function restoreBackupFile(file) {
     if (!file) return;
     let parsed;
     try { parsed = JSON.parse(await file.text()); } catch (e) { return void confirmDialog("Couldn't read backup", "That file isn't a Spare backup.", "OK", false); }
+    if (L.isEncryptedBackup(parsed)) return void openRestorePasswordSheet(parsed);
+    return restoreParsedBackup(parsed);
+  }
+  async function restoreParsedBackup(parsed) {
     if (!parsed || !Array.isArray(parsed.profiles) || !parsed.profiles.length) return void confirmDialog("Couldn't read backup", "That file isn't a Spare backup.", "OK", false);
     const ok = await confirmDialog("Restore backup?", "This replaces every household profile and setting on this device with the backup (" + parsed.profiles.length + (parsed.profiles.length === 1 ? " profile" : " profiles") + ").", "Restore", true);
     if (!ok) return;
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+      SpareStore.setItem(STORAGE_KEY, JSON.stringify(parsed));
+      await SpareStore.whenWritten();
       location.reload();
     } catch (e) { confirmDialog("Couldn't restore", "Storage isn't available in this browser.", "OK", false); }
   }
@@ -6626,6 +7099,7 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
       return;
     }
     if (e.target.closest("#btn-backup")) return void backupAll();
+    if (e.target.closest("#btn-open-privacy")) return void openPrivacy();
     if (e.target.closest("#btn-restore-backup")) { const bi = document.getElementById("backup-input"); if (bi) { bi.value = ""; bi.click(); } return; }
     const preset = e.target.closest("[data-preset]");
     if (preset) {
@@ -6851,8 +7325,18 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
     else if (sheetMode === "gtitem") saveTripItem();
     else if (sheetMode === "exp" || sheetMode === "receipt") saveExp();
     else if (sheetMode === "signup-offer") saveOfferEditor();
+    else if (sheetMode === "backup") saveBackup();
+    else if (sheetMode === "restore-pw") submitRestorePassword();
   });
   document.getElementById("sheet-body").addEventListener("click", async function (e) {
+    const bkEnc = e.target.closest("#bk-encrypt");
+    if (bkEnc) {
+      const on = bkEnc.getAttribute("aria-checked") !== "true";
+      bkEnc.setAttribute("aria-checked", String(on)); bkEnc.querySelector(".switch").classList.toggle("on", on);
+      document.getElementById("bk-pw-wrap").hidden = !on;
+      return;
+    }
+    if (e.target.closest("[data-priv]")) return void privacyToggle(e.target.closest("[data-priv]").getAttribute("data-priv"));
     if (e.target.closest("#btn-return-info")) return void copyReturnInfo();
     if (e.target.closest("#btn-overlay-save")) return void saveAddOverlay();
     if (e.target.id === "ocr-fallback") {
@@ -7006,6 +7490,11 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
   window.BudgetApp = {
     state: state,
     db: db,
+    storeInfo: function () { return SpareStore.info(); },
+    storeMode: function () { return SpareStore.mode(); },
+    openPrivacy: function () { openPrivacy(); },
+    showLockScreen: function () { showLockScreen(); },
+    isLocked: function () { return appLocked; },
     render: render,
     persist: persist,
     loadSampleSilent: function () {
@@ -7113,11 +7602,17 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
     if (bi) bi.addEventListener("change", function () { restoreBackupFile(bi.files && bi.files[0]); });
   })();
 
-  load();
-  tickClock();
-  setInterval(tickClock, 30000);
-  render();
-  if (!sessionUnlocked) showProfileGate("picker");
+  function start() {
+    load();
+    tickClock();
+    setInterval(tickClock, 30000);
+    render();
+    if (!sessionUnlocked) showProfileGate("picker");
+    appLockBoot();
+  }
+  // The app reads its protected native storage first (async); the website starts right away.
+  if (isNativeApp() && window.Capacitor && window.Capacitor.nativePromise) SpareStore.init([STORAGE_KEY, GEO_CACHE_KEY]).then(start, start);
+  else start();
 })();
 </script>
 <script src="pwa.js"></script>
