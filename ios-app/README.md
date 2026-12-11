@@ -20,3 +20,11 @@ Local (Mac) build: `npm ci && npm run sync && npx cap open ios`.
   and removes the old copy only on a later launch.
 - App lock: `LAContext.deviceOwnerAuthentication` (Face ID / Touch ID with passcode fallback), app-switcher blur.
 - Universal (iPhone + iPad), all iPad orientations, iPhone portrait + landscape (wide layout from 600 px).
+
+## 1.6 (web v18): receipt scanning
+- **Scan receipt** in the app offers *Scan with camera* (Apple's document camera, `VNDocumentCameraViewController`: finds the page, flattens it)
+  or *Choose a photo* (`VNDetectDocumentSegmentationRequest` + `CIPerspectiveCorrection`). Both are read by `VNRecognizeTextRequest`
+  (`.accurate`, language correction on, en-CA / fr-CA when this iOS version lists them, else en-US / fr-FR) in `SpareNative.scanReceipt` /
+  `recognizeReceipt` (see `CapacitorView.swift`). Lines come back top to bottom; `receipt.js` does the parsing (merchant, total, date).
+- The website and older builds use the bundled Tesseract reader on a cropped, straightened, light-flattened copy of the photo (`receipt.js` `prepare`).
+- Nothing leaves the device.

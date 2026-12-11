@@ -15,7 +15,7 @@ Spare does not collect personal data. There is no account, no analytics, no adve
 - **Backups you make** (More › Back up all profiles) are files you control. By default they are encrypted with a password you choose (AES-256-GCM with a PBKDF2-SHA256 key). If you forget the password, nobody can recover the backup.
 
 ## Permissions (app)
-- **Camera / Photos:** to photograph or pick receipts and grocery items. Text and barcodes are read on the device; photos are not uploaded.
+- **Camera / Photos:** to photograph or pick receipts and grocery items. Text and barcodes are read on the device (in the iPhone app, receipts are read with Apple's document camera and Vision framework); photos are not uploaded.
 - **Location (while using):** only when you add a grocery photo and “Save photo location” is on, to record where you bought the item for returns.
 - **Face ID / passcode:** only if you turn on App lock. Spare never sees your face data or passcode; iOS only tells it whether unlocking succeeded.
 

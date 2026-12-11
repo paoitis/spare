@@ -640,11 +640,18 @@
     const inv = 1 / k;
     return { cx: (cx + 0.5) * inv, cy: (cy + 0.5) * inv, ux: u[0], uy: u[1], long: (Math.max(L1, L2) + 2 * pad) * inv, short: (Math.min(L1, L2) + 2 * pad) * inv, frac: frac, aspect: Math.max(L1, L2) / Math.min(L1, L2) };
   }
+  // The photo at full size when it fits (iOS canvases stop at about 16.7 million pixels); bigger ones are halved, never scaled by an odd factor
+  // (odd-factor downscaling of a big photo leaves tile seams in some WebKit builds).
   function toCanvas(img, maxPixels) {
-    const w0 = img.naturalWidth || img.width, h0 = img.naturalHeight || img.height;
-    const k = Math.min(1, Math.sqrt(maxPixels / (w0 * h0)));
-    const c = mk(w0 * k, h0 * k);
-    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    let w = img.naturalWidth || img.width, h = img.naturalHeight || img.height, src = img;
+    while (w * h > maxPixels) {
+      const c = mk(Math.round(w / 2), Math.round(h / 2));
+      c.getContext("2d").drawImage(src, 0, 0, c.width, c.height);
+      src = c; w = c.width; h = c.height;
+    }
+    if (src !== img) return src;
+    const c = mk(w, h);
+    c.getContext("2d").drawImage(img, 0, 0);
     return c;
   }
   function grayOf(canvas) {
@@ -674,9 +681,9 @@
     const x0 = gx | 0, y0 = gy | 0, x1 = Math.min(L.bw - 1, x0 + 1), y1 = Math.min(L.bh - 1, y0 + 1), fx = gx - x0, fy = gy - y0, G = L.grid, bw = L.bw;
     return (G[y0 * bw + x0] * (1 - fx) + G[y0 * bw + x1] * fx) * (1 - fy) + (G[y1 * bw + x0] * (1 - fx) + G[y1 * bw + x1] * fx) * fy;
   }
-  // gray + flatten light + stretch contrast; optionally a hard black/white copy
-  function enhance(canvas, binary) {
-    const w = canvas.width, h = canvas.height, n = w * h, gray = grayOf(canvas), L = paperLevel(gray, w, h);
+  // gray + flatten light + stretch contrast; optionally a hard black/white copy. -> canvas
+  function enhance(gray, w, h, binary) {
+    const n = w * h, L = paperLevel(gray, w, h);
     const flat = new Uint8ClampedArray(n), hist = new Int32Array(256);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const i = y * w + x, b = Math.max(60, levelAt(L, x, y)), v = Math.min(255, Math.round(gray[i] / b * 250));
@@ -690,6 +697,23 @@
       flat[i] = v;
     }
     return canvasFromGray(flat, w, h);
+  }
+  // Straightens and crops by sampling the photo directly (canvas rotation of a big image is unreliable in some WebKit builds).
+  function warpGray(srcGray, sw, sh, rect, s) {
+    const W = Math.max(1, Math.round(rect.short * s)), H = Math.max(1, Math.round(rect.long * s));
+    const out = new Uint8ClampedArray(W * H);
+    const ux = rect.ux, uy = rect.uy, ax = uy, ay = -ux, inv = 1 / s;
+    for (let y = 0; y < H; y++) {
+      const dy = (y + 0.5 - H / 2) * inv;
+      for (let x = 0; x < W; x++) {
+        const dx = (x + 0.5 - W / 2) * inv;
+        const px = rect.cx + ax * dx + ux * dy - 0.5, py = rect.cy + ay * dx + uy * dy - 0.5;
+        if (px < 0 || py < 0 || px >= sw - 1 || py >= sh - 1) { out[y * W + x] = 255; continue; }
+        const x0 = px | 0, y0 = py | 0, fx = px - x0, fy = py - y0, i = y0 * sw + x0;
+        out[y * W + x] = (srcGray[i] * (1 - fx) + srcGray[i + 1] * fx) * (1 - fy) + (srcGray[i + sw] * (1 - fx) + srcGray[i + sw + 1] * fx) * fy;
+      }
+    }
+    return { gray: out, w: W, h: H };
   }
   // blocks of dark rows near the top (logos printed white-on-black) -> [{y0, y1}] in canvas pixels
   function darkBands(gray) {
@@ -719,34 +743,26 @@
     x.translate(c.width, c.height); x.rotate(Math.PI); x.drawImage(canvas, 0, 0);
     return c;
   }
-  // img: HTMLImageElement / ImageBitmap / canvas. -> { gray, binary(), cropped, rect, width, height }
+  // img: HTMLImageElement / ImageBitmap / canvas. -> { gray (flattened, for OCR), plain, binary(), cropped, rect, width, height, raw }
   function prepare(img, opts) {
     opts = opts || {};
-    const full = toCanvas(img, opts.maxPixels || 10e6);
+    const full = toCanvas(img, opts.maxPixels || 13e6);
     let rect = null;
     try { rect = findReceiptRect(full); } catch (e) { rect = null; }
-    let crop;
+    let plain, w, h;
     if (rect) {
       const wide = Math.min(rect.short, rect.long);
       let s = Math.max(0.6, Math.min(3, 1500 / wide));
       if (rect.long * s > 7000) s = 7000 / rect.long;
-      // Rotate and crop at no more than the photo's own size (WebKit draws big rotated upscales badly), then enlarge separately.
-      const s1 = Math.min(1, s), W1 = Math.round(rect.short * s1), H1 = Math.round(rect.long * s1);
-      const c1 = mk(W1, H1), g = c1.getContext("2d");
-      const ux = rect.ux, uy = rect.uy, ax = uy, ay = -ux, cx = rect.cx, cy = rect.cy;
-      g.fillStyle = "#fff"; g.fillRect(0, 0, W1, H1);
-      g.setTransform(s1 * ax, s1 * ux, s1 * ay, s1 * uy, W1 / 2 - s1 * (ax * cx + ay * cy), H1 / 2 - s1 * (ux * cx + uy * cy));
-      g.drawImage(full, 0, 0);
-      g.setTransform(1, 0, 0, 1, 0, 0);
-      if (s > s1) { crop = mk(rect.short * s, rect.long * s); crop.getContext("2d").drawImage(c1, 0, 0, crop.width, crop.height); }
-      else crop = c1;
+      const o = warpGray(grayOf(full), full.width, full.height, rect, s);
+      plain = o.gray; w = o.w; h = o.h;
     } else {
-      const k = Math.max(0.6, Math.min(2, 1800 / full.width));
-      crop = mk(full.width * k, full.height * k);
-      crop.getContext("2d").drawImage(full, 0, 0, crop.width, crop.height);
+      const k = Math.max(0.6, Math.min(2, 1800 / full.width)), c = mk(full.width * k, full.height * k);
+      c.getContext("2d").drawImage(full, 0, 0, c.width, c.height);
+      plain = grayOf(c); w = c.width; h = c.height;
     }
-    const gray = enhance(crop, false);
-    return { gray: gray, plain: canvasFromGray(grayOf(crop), crop.width, crop.height), binary: function () { return enhance(crop, true); }, cropped: !!rect, rect: rect, width: gray.width, height: gray.height, raw: crop };
+    const gray = enhance(plain, w, h, false);
+    return { gray: gray, plain: canvasFromGray(plain, w, h), binary: function () { return enhance(plain, w, h, true); }, cropped: !!rect, rect: rect, width: w, height: h, raw: gray };
   }
   // small JPEG preview of the prepared receipt (what the sheet shows)
   function preview(canvas, maxSide) {
