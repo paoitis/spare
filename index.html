@@ -1874,7 +1874,10 @@ header.nav h1 { min-width: 0; overflow-wrap: break-word; }
 .st-a { text-decoration: none; color: inherit; }
 .toggle-row > span:first-child { min-width: 0; }
 /* Larger text sizes: wrap instead of overflowing */
-.row .title, .row .sub, .toggle-row .title, .toggle-row .sub { overflow-wrap: anywhere; }
+.row .title, .row .sub, .toggle-row .title, .toggle-row .sub { overflow-wrap: break-word; }
+/* Settings rows with a value on the right: keep the title at least as wide as its longest word
+   (the value wraps instead), so "Appearance" never breaks mid-word at the default text size. */
+.row > .grow:has(+ .st-value) { min-width: min-content; }
 .row .title { white-space: normal; overflow: visible; text-overflow: clip; }
 .seg { flex-wrap: wrap; }
 .seg button { min-width: 0; white-space: normal; height: auto; min-height: 34px; }
