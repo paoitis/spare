@@ -3,6 +3,8 @@ import UIKit
 import Capacitor
 import LocalAuthentication
 import Vision
+import VisionKit
+import CoreImage
 import WidgetKit
 
 public struct CapacitorView: UIViewControllerRepresentable {
@@ -60,7 +62,9 @@ public class SpareNativePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "setPrivacyScreen", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "storageInfo", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "writeWidgetData", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "detectBarcodes", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "detectBarcodes", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "recognizeReceipt", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "scanReceipt", returnType: CAPPluginReturnPromise)
     ]
     private let ioQueue = DispatchQueue(label: "spare.storage")
 
@@ -234,6 +238,207 @@ public class SpareNativePlugin: CAPPlugin, CAPBridgedPlugin {
                 call.resolve(["completed": completed])
             }
             vc.present(sheet, animated: true)
+        }
+    }
+}
+
+
+// MARK: - Receipts: Apple's document camera + Vision text recognition, all on the device
+
+/// Finds a receipt in a photo, flattens it, and reads it line by line with Vision (accurate mode, language correction on).
+enum ReceiptVision {
+    typealias Row = [String: Any]
+
+    // Words that appear on Canadian receipts, so language correction does not "fix" them into other words.
+    static let customWords = ["Superstore", "Walmart", "Costco", "Loblaws", "Sobeys", "Safeway", "Shoppers", "Dollarama", "FreshCo",
+                              "Hortons", "Optimum", "Subtotal", "Mastercard", "Interac", "Visa", "Debit", "GST", "HST", "PST", "TPS", "TVQ"]
+
+    /// A copy of the image with its orientation applied, no larger than `maxSide` on the long edge.
+    static func upright(_ image: UIImage, maxSide: CGFloat = 3600) -> CGImage? {
+        let longest = max(image.size.width, image.size.height)
+        if image.imageOrientation == .up, longest <= maxSide, let cg = image.cgImage { return cg }
+        let k = longest > maxSide ? maxSide / longest : 1
+        let size = CGSize(width: max(1, (image.size.width * k).rounded()), height: max(1, (image.size.height * k).rounded()))
+        let format = UIGraphicsImageRendererFormat.default()
+        format.scale = 1
+        format.opaque = true
+        let renderer = UIGraphicsImageRenderer(size: size, format: format)
+        let out = renderer.image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
+        return out.cgImage
+    }
+
+    /// Document segmentation + perspective correction. Returns the original image (and false) when nothing convincing is found.
+    static func flattened(_ cg: CGImage) -> (image: CGImage, found: Bool) {
+        let request = VNDetectDocumentSegmentationRequest()
+        let handler = VNImageRequestHandler(cgImage: cg, options: [:])
+        do { try handler.perform([request]) } catch { return (cg, false) }
+        guard let obs = (request.results ?? []).first, obs.confidence > 0.6 else { return (cg, false) }
+        let box = obs.boundingBox
+        let areaFraction = box.width * box.height
+        if areaFraction < 0.04 || areaFraction > 0.97 { return (cg, false) }
+        let w = CGFloat(cg.width), h = CGFloat(cg.height)
+        func pt(_ p: CGPoint) -> CIVector { CIVector(x: p.x * w, y: p.y * h) }      // Vision and Core Image both start at the bottom left
+        guard let filter = CIFilter(name: "CIPerspectiveCorrection") else { return (cg, false) }
+        filter.setValue(CIImage(cgImage: cg), forKey: kCIInputImageKey)
+        filter.setValue(pt(obs.topLeft), forKey: "inputTopLeft")
+        filter.setValue(pt(obs.topRight), forKey: "inputTopRight")
+        filter.setValue(pt(obs.bottomLeft), forKey: "inputBottomLeft")
+        filter.setValue(pt(obs.bottomRight), forKey: "inputBottomRight")
+        guard let out = filter.outputImage, out.extent.width >= 300, out.extent.height >= 300,
+              let result = CIContext(options: nil).createCGImage(out, from: out.extent) else { return (cg, false) }
+        return (result, true)
+    }
+
+    /// Text lines, top to bottom. Pieces on the same baseline (a label and its price) are joined left to right.
+    static func recognize(_ cg: CGImage, orientation: CGImagePropertyOrientation = .up) -> [Row] {
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = true
+        request.customWords = customWords
+        // Prefer Canadian English / French; Vision only lists the languages this iOS version supports.
+        let supported = (try? request.supportedRecognitionLanguages()) ?? []
+        let wanted = ["en-CA", "fr-CA", "en-US", "fr-FR"].filter { supported.contains($0) }
+        if !wanted.isEmpty { request.recognitionLanguages = wanted }
+        let handler = VNImageRequestHandler(cgImage: cg, orientation: orientation, options: [:])
+        do { try handler.perform([request]) } catch { return [] }
+        struct Piece { var text: String; var conf: Float; var midY: CGFloat; var minX: CGFloat; var height: CGFloat }
+        var pieces: [Piece] = []
+        for o in (request.results ?? []) {
+            guard let top = o.topCandidates(1).first else { continue }
+            let t = top.string.trimmingCharacters(in: .whitespacesAndNewlines)
+            if t.isEmpty { continue }
+            pieces.append(Piece(text: t, conf: top.confidence, midY: o.boundingBox.midY, minX: o.boundingBox.minX, height: o.boundingBox.height))
+        }
+        pieces.sort { $0.midY > $1.midY }
+        var rows: [[Piece]] = []
+        for p in pieces {
+            if var last = rows.last, let first = last.first, abs(first.midY - p.midY) < 0.6 * max(first.height, p.height) {
+                last.append(p)
+                rows[rows.count - 1] = last
+            } else {
+                rows.append([p])
+            }
+        }
+        return rows.map { row in
+            let ordered = row.sorted { $0.minX < $1.minX }
+            let conf = ordered.map { Double($0.conf) }.reduce(0, +) / Double(max(1, ordered.count))
+            return ["text": ordered.map { $0.text }.joined(separator: "  "), "conf": conf] as Row
+        }
+    }
+
+    static func score(_ rows: [Row]) -> Double {
+        rows.reduce(0.0) { acc, r in acc + Double((r["text"] as? String ?? "").count) * (r["conf"] as? Double ?? 0) }
+    }
+    static func mentionsTotal(_ rows: [Row]) -> Bool {
+        rows.contains { (($0["text"] as? String) ?? "").lowercased().contains("total") }
+    }
+
+    /// Reads one receipt photo. `segment` = look for the paper first (not needed for pages from the document camera).
+    static func read(_ cg: CGImage, segment: Bool) -> (rows: [Row], image: CGImage, cropped: Bool) {
+        var image = cg
+        var cropped = false
+        if segment {
+            let f = flattened(cg)
+            image = f.image
+            cropped = f.found
+        }
+        var rows = recognize(image)
+        // The detected paper can cut off part of a long receipt: if it looks incomplete, read the whole photo too.
+        if cropped && (rows.count < 8 || !mentionsTotal(rows)) {
+            let whole = recognize(cg)
+            if score(whole) > score(rows) { rows = whole; image = cg; cropped = false }
+        }
+        // Photographed sideways or upside down: try the other directions when almost nothing was read.
+        if score(rows) < 400 {
+            for o in [CGImagePropertyOrientation.right, .left, .down] {
+                let r = recognize(image, orientation: o)
+                if score(r) > max(400, score(rows) * 1.5) { rows = r }
+            }
+        }
+        return (rows, image, cropped)
+    }
+
+    /// Small JPEG (as a data URL) for the confirm screen.
+    static func previewJPEG(_ cg: CGImage, maxSide: CGFloat = 1000) -> String {
+        let img = UIImage(cgImage: cg)
+        let longest = max(img.size.width, img.size.height)
+        let k = longest > maxSide ? maxSide / longest : 1
+        let size = CGSize(width: max(1, (img.size.width * k).rounded()), height: max(1, (img.size.height * k).rounded()))
+        let format = UIGraphicsImageRendererFormat.default()
+        format.scale = 1
+        format.opaque = true
+        let data = UIGraphicsImageRenderer(size: size, format: format).jpegData(withCompressionQuality: 0.7) { _ in
+            img.draw(in: CGRect(origin: .zero, size: size))
+        }
+        return "data:image/jpeg;base64," + data.base64EncodedString()
+    }
+}
+
+/// Presents Apple's document camera (finds the page, flattens it) and returns what Vision read from it.
+final class ReceiptCameraDelegate: NSObject, VNDocumentCameraViewControllerDelegate {
+    static var current: ReceiptCameraDelegate?
+    private let call: CAPPluginCall
+    init(call: CAPPluginCall) { self.call = call }
+
+    func documentCameraViewControllerDidCancel(_ controller: VNDocumentCameraViewController) {
+        controller.dismiss(animated: true) {
+            self.call.resolve(["ok": true, "cancelled": true])
+            ReceiptCameraDelegate.current = nil
+        }
+    }
+
+    func documentCameraViewController(_ controller: VNDocumentCameraViewController, didFailWithError error: Error) {
+        controller.dismiss(animated: true) {
+            self.call.resolve(["ok": false, "error": error.localizedDescription])
+            ReceiptCameraDelegate.current = nil
+        }
+    }
+
+    func documentCameraViewController(_ controller: VNDocumentCameraViewController, didFinishWith scan: VNDocumentCameraScan) {
+        controller.dismiss(animated: true)
+        let count = min(scan.pageCount, 6)
+        var pages: [UIImage] = []
+        for i in 0..<count { pages.append(scan.imageOfPage(at: i)) }
+        DispatchQueue.global(qos: .userInitiated).async {
+            var rows: [ReceiptVision.Row] = []
+            var preview = ""
+            for (i, page) in pages.enumerated() {
+                guard let cg = ReceiptVision.upright(page) else { continue }
+                let r = ReceiptVision.read(cg, segment: false)
+                rows.append(contentsOf: r.rows)
+                if i == 0 { preview = ReceiptVision.previewJPEG(r.image) }
+            }
+            self.call.resolve(["ok": true, "lines": rows, "image": preview, "pages": count])
+            ReceiptCameraDelegate.current = nil
+        }
+    }
+}
+
+extension SpareNativePlugin {
+    /// A picked photo: find the receipt, flatten it, read it with Vision.
+    @objc func recognizeReceipt(_ call: CAPPluginCall) {
+        var b64 = call.getString("image") ?? ""
+        if let comma = b64.firstIndex(of: ",") { b64 = String(b64[b64.index(after: comma)...]) }
+        guard let data = Data(base64Encoded: b64), let img = UIImage(data: data) else { call.reject("bad image"); return }
+        DispatchQueue.global(qos: .userInitiated).async {
+            guard let cg = ReceiptVision.upright(img) else { call.resolve(["ok": false, "error": "unreadable image"]); return }
+            let r = ReceiptVision.read(cg, segment: true)
+            call.resolve(["ok": true, "lines": r.rows, "image": ReceiptVision.previewJPEG(r.image), "cropped": r.cropped])
+        }
+    }
+
+    /// A new scan: the document camera.
+    @objc func scanReceipt(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            guard VNDocumentCameraViewController.isSupported, let host = self.bridge?.viewController else {
+                call.resolve(["ok": false, "unsupported": true])
+                return
+            }
+            let delegate = ReceiptCameraDelegate(call: call)
+            ReceiptCameraDelegate.current = delegate
+            let camera = VNDocumentCameraViewController()
+            camera.delegate = delegate
+            host.present(camera, animated: true)
         }
     }
 }

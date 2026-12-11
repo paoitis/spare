@@ -9,6 +9,7 @@ const SHELL = [
   "./pwa.js",
   "./taxes.js",
   "./prices.js",
+  "./receipt.js",
   "./manifest.webmanifest",
   "./icons/apple-touch-icon.png",
   "./icons/icon-192.png",

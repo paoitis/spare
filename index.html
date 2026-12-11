@@ -675,6 +675,18 @@ select.field { appearance: none; background-image: none; }
   margin-bottom: 12px;
 }
 
+.parsed-chip.warn { color: #B25E00; background: rgba(255,149,0,.14); }
+.form-group.check .field { border-color: var(--orange); box-shadow: 0 0 0 2px rgba(255,149,0,.28); }
+.check-tag { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .02em; color: #B25E00; background: rgba(255,149,0,.16); border-radius: 6px; padding: 2px 7px; margin-left: 8px; vertical-align: 1px; }
+.field-note { font-size: 12px; color: var(--text-secondary); margin: 6px 4px 0; }
+.alt-amounts { margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.alt-amounts .alt-label { font-size: 12px; color: var(--text-secondary); margin-right: 2px; }
+.alt-amounts button { font-size: 14px; font-weight: 600; color: var(--blue); background: rgba(0,122,255,.1); border-radius: 14px; padding: 5px 11px; min-height: 30px; }
+.alt-amounts button.on { color: #fff; background: var(--blue); }
+.alt-amounts button small { font-weight: 500; opacity: .75; margin-left: 4px; }
+button.secondary { width: 100%; padding: 14px; border-radius: 12px; font-size: 17px; font-weight: 600; color: var(--blue); background: rgba(0,122,255,.1); }
+.scan-choices { display: flex; flex-direction: column; gap: 10px; padding: 8px 0 4px; }
+
 /* Confirm dialog */
 .alert-wrap {
   position: absolute; inset: 0;
@@ -3543,6 +3555,7 @@ html[data-palette] .field:focus, html[data-palette] .select-wrap:focus-within { 
 
 <script src="taxes.js"></script>
 <script src="prices.js"></script>
+<script src="receipt.js"></script>
 <script id="app-js">
 /* True inside the Spare iPhone app (Capacitor); the native bridge is injected before any page script runs. */
 function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform()); }
@@ -7384,57 +7397,221 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
     return tesseractLoading;
   }
 
+  /* ---- Receipt reading: find the receipt in the photo, straighten it, read it, then parse it ---- */
+  // Names the user already uses: remembered merchants, grocery list stores, followed and custom stores.
+  function receiptKnownNames() {
+    const seen = {}, out = [];
+    function add(n) { n = String(n || "").trim(); const k = n.toLowerCase(); if (n.length >= 3 && n.length <= 40 && !seen[k]) { seen[k] = 1; out.push(n); } }
+    (state.expenses || []).slice(-300).forEach(function (e) { if (e && e.source !== "demo") add(e.merchant); });
+    (state.groceryTrips || []).forEach(function (t) { add(t && t.store); });
+    try {
+      L.storesForCountry(state.country).forEach(function (st) { if (state.followedStores.indexOf(st.id) >= 0) add(st.name); });
+    } catch (e) {}
+    (state.customStores || []).forEach(function (c) { add(c && c.name); });
+    return out;
+  }
+  function loadImageEl(file) {
+    return new Promise(function (resolve, reject) {
+      const url = URL.createObjectURL(file), img = new Image();
+      img.onload = function () { resolve({ img: img, url: url }); };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error("Could not open this photo.")); };
+      img.src = url;
+    });
+  }
+  async function receiptWorker(setMsg, psm) {
+    const T = await loadTesseract();
+    const opts = tessRecognizeOptions({
+      logger: function (m) { if (setMsg && m.status === "recognizing text" && m.progress != null && window.__rcptPhase) setMsg(window.__rcptPhase + " " + Math.round(m.progress * 100) + "%"); }
+    });
+    const w = await T.createWorker("eng", 1, opts);
+    await w.setParameters({ tessedit_pageseg_mode: String(psm || window.__receiptPsm || 4), preserve_interword_spaces: "1", user_defined_dpi: "300" });
+    return w;
+  }
+  async function ocrLines(worker, canvas) {
+    const res = await worker.recognize(canvas);
+    const d = (res && res.data) || {};
+    let lines = (d.lines || []).map(function (l) { return { text: String(l.text || "").replace(/\s+/g, " ").trim(), conf: Number(l.confidence) || 0 }; }).filter(function (l) { return l.text; });
+    if (!lines.length) lines = String(d.text || "").split(/\r?\n/).map(function (t) { return { text: t.trim(), conf: null }; }).filter(function (l) { return l.text; });
+    return lines;
+  }
+  function fileToJpegDataUrl(file, maxSide) {
+    return scaledCanvas(file, maxSide).then(function (c) { return c.toDataURL("image/jpeg", 0.9); });
+  }
+  // -> { parsed, lines, text, preview, via }
+  async function readReceiptLines(lines, preview, via) {
+    const parsed = SpareReceipt.parse(lines, { known: receiptKnownNames(), today: new Date() });
+    return { parsed: parsed, lines: lines, text: parsed.rawText, preview: preview, via: via };
+  }
+  async function readReceiptFromFile(file, setMsg) {
+    setMsg = setMsg || function () {};
+    if (isNativeApp() && window.Capacitor && window.Capacitor.nativePromise) {
+      try {
+        setMsg("Reading receipt…");
+        const dataUrl = await fileToJpegDataUrl(file, 3200);
+        const r = await nativeCall("recognizeReceipt", { image: dataUrl });
+        if (r && r.ok && r.lines && r.lines.length) {
+          return readReceiptLines(r.lines.map(function (l) { return { text: l.text, conf: l.conf == null ? null : l.conf * 100 }; }), r.image || "", "vision");
+        }
+      } catch (e) { console.warn("native receipt reader unavailable, using the built-in reader", e); }
+    }
+    setMsg("Finding the receipt…");
+    const loaded = await loadImageEl(file);
+    let prep;
+    try { prep = SpareReceipt.prepare(loaded.img); } finally { URL.revokeObjectURL(loaded.url); }
+    const preview = SpareReceipt.preview(prep.raw, 900);
+    if (window.__rcptDebug) window.__rcptDebug.gray = prep.gray.toDataURL("image/png");
+    window.__rcptPhase = "Reading receipt…";
+    setMsg("Reading receipt…");
+    const worker = await receiptWorker(setMsg);
+    try {
+      const known = receiptKnownNames(), today = new Date();
+      async function setPsm(v) { await worker.setParameters({ tessedit_pageseg_mode: String(v) }); }
+      function crop(canvas, y0, y1) {
+        const c = document.createElement("canvas"); c.width = canvas.width; c.height = Math.max(1, y1 - y0);
+        c.getContext("2d").drawImage(canvas, 0, y0, canvas.width, c.height, 0, 0, c.width, c.height);
+        return c;
+      }
+      // Body: one uniform block keeps the price column attached to its labels. Header: the big logo text needs the
+      // layout-aware mode, so the top of the receipt is read again on its own and goes first.
+      async function pass(canvas) {
+        window.__rcptPhase = "Reading receipt…";
+        await setPsm(window.__bodyPsm || 6);
+        const body = await ocrLines(worker, canvas);
+        window.__rcptPhase = "Reading the store name…";
+        await setPsm(window.__headPsm || 3);
+        const headH = Math.max(Math.min(canvas.height, 360), Math.min(Math.round(canvas.height * 0.22), 1100));
+        let head = await ocrLines(worker, crop(canvas, 0, headH));
+        const bandSrc = canvas === prep.gray ? prep.plain : canvas;
+        const bands = SpareReceipt.darkBands(bandSrc).slice(0, 2);
+        let top = [];
+        for (let i = 0; i < bands.length; i++) top = top.concat(await ocrLines(worker, SpareReceipt.invertedBand(bandSrc, bands[i], 1.5)));
+        top = top.filter(function (t) { return t.text.replace(/[^A-Za-z]/g, "").length >= 4; });
+        const lines = SpareReceipt.mergeLines(top.concat(head.slice(0, 10)), body);
+        return { lines: lines, parsed: SpareReceipt.parse(lines, { known: known, today: today }) };
+      }
+      let best = await pass(prep.gray), bestQ = SpareReceipt.quality(best.parsed), via = "web";
+      if (bestQ < 10) {
+        setMsg("Looking more closely…");
+        const alt = await pass(prep.binary()), q = SpareReceipt.quality(alt.parsed);
+        if (q > bestQ) { best = alt; bestQ = q; }
+      }
+      if (bestQ < 5) {
+        const flip = await pass(SpareReceipt.rotate180(prep.gray)), q = SpareReceipt.quality(flip.parsed);
+        if (q > bestQ + 1) { best = flip; bestQ = q; }
+      }
+      return { parsed: best.parsed, lines: best.lines, text: best.parsed.rawText, preview: preview, via: via, cropped: prep.cropped };
+    } finally { try { await worker.terminate(); } catch (e) {} window.__rcptPhase = ""; }
+  }
+
   function openReceiptConfirm(parsed, imageUrl, rawText) {
+    parsed = parsed || {};
     const category = L.categorizeExpense(parsed.merchant, rawText || parsed.rawText || "");
+    const cat = category === "Other" && parsed.merchantCategory ? parsed.merchantCategory : category;
+    const check = parsed.check || {};
     const item = {
       merchant: parsed.merchant || "",
       amount: parsed.total == null ? "" : parsed.total,
-      date: todayISO(),
-      category: category,
+      date: parsed.date || todayISO(),
+      category: cat,
       source: "receipt"
     };
     pendingReceipt = { item: item, imageUrl: imageUrl, rawText: rawText || parsed.rawText || "" };
     sheetMode = "receipt";
     sheetContext = {};
+    const issues = [];
+    if (check.merchant) issues.push("store name");
+    if (check.total) issues.push("total");
+    if (check.date) issues.push("date");
     const extra =
       (imageUrl ? '<div class="receipt-preview-wrap"><img class="receipt-preview" alt="Receipt preview" src="' + esc(imageUrl) + '"></div>' : "") +
-      '<div class="parsed-chip" id="parsed-chip">Scanned — review and edit before saving</div>' +
+      '<div class="parsed-chip' + (issues.length ? " warn" : "") + '" id="parsed-chip">' + (issues.length ? "Please check the " + esc(issues.join(" and ")) + " before saving" : "Scanned — review and edit before saving") + '</div>' +
       (parsed.total == null ? '<p class="scan-error">We couldn\'t find a total. Please enter it.</p>' : "") +
-      (!parsed.merchant ? '<p class="scan-error">We couldn\'t read a merchant. Please enter it.</p>' : "");
+      (!parsed.merchant ? '<p class="scan-error">We couldn\'t read the store name. Please enter it.</p>' : "");
     openSheet("Confirm receipt", expFormHtml(item, extra), { right: "Save" });
     bindUnplannedEditor();
+    decorateReceiptFields(parsed, check);
+  }
+  function decorateReceiptFields(parsed, check) {
+    function group(id) { const el = document.getElementById(id); return el ? el.closest(".form-group") : null; }
+    function flag(id, on, note) {
+      const g = group(id); if (!g) return;
+      const input = document.getElementById(id), label = g.querySelector("label");
+      if (on) {
+        g.classList.add("check");
+        if (label && !g.querySelector(".check-tag")) label.insertAdjacentHTML("beforeend", '<span class="check-tag">Check this</span>');
+      }
+      const clear = function () { g.classList.remove("check"); const t = g.querySelector(".check-tag"); if (t) t.remove(); };
+      if (input) input.addEventListener("input", clear);
+      if (on && note) g.insertAdjacentHTML("beforeend", '<div class="field-note">' + esc(note) + "</div>");
+      return { g: g, clear: clear };
+    }
+    flag("f-merchant", !!(check && check.merchant), "Best guess from the top of the receipt.");
+    const dateNote = parsed.date ? (parsed.dateAmbiguous ? "This date could be read two ways. Pick the right one." : (parsed.dateConf === "low" ? "This date is older than usual." : "")) : "No date found on the receipt, so today's date is used.";
+    const dateFlag = flag("f-edate", !!(check && check.date), dateNote);
+    if (!parsed.date && !(check && check.date)) { const g = group("f-edate"); if (g) g.insertAdjacentHTML("beforeend", '<div class="field-note">' + esc(dateNote) + "</div>"); }
+    const tf = flag("f-eamount", !!(check && check.total), parsed.total == null ? "" : "Spare isn't sure about this total. Tap the right amount below or type it.");
+    const alts = (parsed.alternatives || []).filter(function (a) { return a && a.amount != null; }).slice(0, 5);
+    if (alts.length && tf) {
+      let html = '<div class="alt-amounts" id="alt-amounts"><span class="alt-label">Other amounts found:</span>';
+      alts.forEach(function (a) { html += '<button type="button" data-alt-amt="' + esc(a.amount.toFixed(2)) + '">' + esc(money(a.amount)) + (a.why ? "<small>" + esc(a.why) + "</small>" : "") + "</button>"; });
+      html += "</div>";
+      tf.g.insertAdjacentHTML("beforeend", html);
+      const box = document.getElementById("alt-amounts");
+      box.addEventListener("click", function (e) {
+        const b = e.target.closest("[data-alt-amt]"); if (!b) return;
+        const inp = document.getElementById("f-eamount"); inp.value = b.getAttribute("data-alt-amt");
+        box.querySelectorAll("button").forEach(function (x) { x.classList.toggle("on", x === b); });
+        tf.clear(); const n = tf.g.querySelector(".field-note"); if (n) n.remove();
+      });
+    }
   }
 
+  let receiptToken = 0;
   async function handleReceiptFile(file) {
     if (!file) return;
-    const imageUrl = URL.createObjectURL(file);
+    const token = ++receiptToken;
     sheetMode = "ocr";
     sheetContext = {};
     openSheet("Scan receipt", '<div class="ocr-status"><div class="spinner"></div><p id="ocr-msg">Reading receipt…</p></div>', { hideRight: true, left: "Cancel" });
-    const msg = document.getElementById("ocr-msg");
+    const setMsg = function (t) { const m = document.getElementById("ocr-msg"); if (m && sheetMode === "ocr") m.textContent = t; };
     try {
-      const Tesseract = await loadTesseract();
-      const result = await Tesseract.recognize(imageUrl, "eng", tessRecognizeOptions({
-        logger: function (m) {
-          if (!msg) return;
-          if (m.status === "recognizing text" && m.progress != null) {
-            msg.textContent = "Reading receipt… " + Math.round(m.progress * 100) + "%";
-          } else if (m.status) {
-            msg.textContent = "Preparing reader…";
-          }
-        }
-      }));
-      const text = (result && result.data && result.data.text) || "";
-      const parsed = L.parseReceiptText(text);
-      openReceiptConfirm(parsed, imageUrl, text);
+      const res = await readReceiptFromFile(file, setMsg);
+      if (token !== receiptToken || sheetMode !== "ocr") return;          // cancelled while reading
+      openReceiptConfirm(res.parsed, res.preview, res.text);
     } catch (err) {
       console.error(err);
-      if (msg) msg.textContent = "";
+      if (token !== receiptToken) return;
       const body = document.getElementById("sheet-body");
       if (body && sheetMode === "ocr") {
-        body.innerHTML = '<div class="ocr-status"><p class="scan-error">' + esc(err.message || "Could not read this image.") + '</p><p class="muted">You can still add the expense manually.</p><button type="button" class="primary" id="ocr-fallback">Add manually</button></div>';
+        body.innerHTML = '<div class="ocr-status"><p class="scan-error">' + esc((err && err.message) || "Could not read this image.") + '</p><p class="muted">You can still add the expense manually.</p><button type="button" class="primary" id="ocr-fallback">Add manually</button></div>';
       }
     }
+  }
+  // iPhone app: Apple's document camera finds and flattens the receipt, then Vision reads it on the device.
+  async function scanReceiptWithCamera() {
+    const token = ++receiptToken;
+    closeSheet();
+    try {
+      const r = await nativeCall("scanReceipt", {});
+      if (!r || r.cancelled) return;
+      if (r.unsupported || !r.ok) { toastish2("The document camera isn't available. Choose a photo instead."); return; }
+      sheetMode = "ocr"; sheetContext = {};
+      openSheet("Scan receipt", '<div class="ocr-status"><div class="spinner"></div><p id="ocr-msg">Reading receipt…</p></div>', { hideRight: true, left: "Cancel" });
+      const res = await readReceiptLines((r.lines || []).map(function (l) { return { text: l.text, conf: l.conf == null ? null : l.conf * 100 }; }), r.image || "", "vision-camera");
+      if (token !== receiptToken || sheetMode !== "ocr") return;
+      openReceiptConfirm(res.parsed, res.preview, res.text);
+    } catch (e) {
+      console.warn(e);
+      toastish2("The document camera isn't available. Choose a photo instead.");
+    }
+  }
+  function toastish2(msg) { if (typeof showToast === "function") showToast(msg); }
+  function openScanChoice() {
+    sheetMode = "scan-choose"; sheetContext = {};
+    openSheet("Scan receipt",
+      '<div class="scan-choices"><button type="button" class="primary" id="scan-cam">Scan with camera</button>' +
+      '<button type="button" class="secondary" id="scan-lib">Choose a photo</button>' +
+      '<p class="muted" style="text-align:center;margin:6px 0 0">The camera finds the receipt, straightens it and reads it on your phone. Nothing is uploaded.</p></div>', { hideRight: true, left: "Cancel" });
   }
 
   function groceryItemFormHtml(item) {
@@ -8236,8 +8413,11 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
     const scan = e.target.closest("#btn-scan");
     if (scan) {
       if (!L.canScanReceipt(isPremium(), state.expenses, new Date())) return void openUpsell("receipts");
+      if (isNativeApp() && window.Capacitor && window.Capacitor.nativePromise) return void openScanChoice();
       return void document.getElementById("receipt-input").click();
     }
+    if (e.target.closest("#scan-cam")) return void scanReceiptWithCamera();
+    if (e.target.closest("#scan-lib")) { closeSheet(); return void document.getElementById("receipt-input").click(); }
     const editProfile = e.target.closest("#btn-edit-profile");
     if (editProfile) return void startEditProfile(state.profileId);
     const hhBtn = e.target.closest("#btn-household");
@@ -8632,6 +8812,9 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
     setHideAmounts: setHideAmounts,
     togglePrivacy: togglePrivacy,
     parseReceiptText: L.parseReceiptText,
+    parseReceipt: function (t, o) { return SpareReceipt.parse(t, o || {}); },
+    readReceiptFromFile: readReceiptFromFile,
+    receiptKnownNames: receiptKnownNames,
     categorizeExpense: L.categorizeExpense,
     formatMoney: L.formatMoney,
     handleBack: function () {
