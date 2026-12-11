@@ -28,7 +28,24 @@
     simplii:      { code: "", bonus: "", referralUrl: "" }
   };
   </script>
-  <style>
+  <script>
+  /* Apply the saved colour palette before the first paint (a small hint kept in localStorage; the saved data is the source of truth). */
+  (function () {
+    try {
+      var p = localStorage.getItem("spare-palette");
+      if (["indigo","coral","lilac","berry","navy","teal","classic"].indexOf(p) < 0) {
+        // No hint yet (first launch after the update, or a new install): saved data means an existing user (Classic Green),
+        // nothing saved means a new install (Electric Indigo). The iPhone app keeps data in a native file, so its
+        // migration marker also counts as saved data. The saved data itself decides once it is loaded.
+        var saved = null, marker = null;
+        try { saved = localStorage.getItem("spare-budget-app-v1"); marker = localStorage.getItem("spare-native-migrated:spare-budget-app-v1"); } catch (e2) {}
+        p = (saved != null || marker != null) ? "classic" : "indigo";
+      }
+      document.documentElement.setAttribute("data-palette", p);
+    } catch (e) { document.documentElement.setAttribute("data-palette", "classic"); }
+  })();
+  </script>
+<style>
   /* PWA: hide the fake phone status bar (the device shows its own) and keep content out of the notch / home bar. */
   .status-bar { display: none !important; }
   #app { padding-top: env(safe-area-inset-top, 0px); padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
@@ -1460,6 +1477,194 @@ input[type="date"]::-webkit-calendar-picker-indicator { margin: 0; }
 .gt-total .v { font-weight: 700; }
 .gt-thumb.ph { color: var(--text-secondary); }
 .avatar-btn { border-width: 1.5px; }
+html[data-palette="indigo"] {
+  --bg: #F2F1FC; --text: #0E0C1E; --text-secondary: #585675;
+  --blue: #4B3BE0; --blue-press: #4B3BE0; --brand: #4B3BE0;
+  --green: #1F7A3A; --red: #C42E55; --orange: #8A5300;
+  --btn: #4B3BE0; --bright: #6C5CFF; --bright-rgb: 108,92,255; --accent-rgb: 75,59,224;
+  --ambient:
+    radial-gradient(120% 55% at 100% -8%, rgba(108,92,255,.20), transparent 62%),
+    radial-gradient(90% 45% at -12% 18%, rgba(75,59,224,.10), transparent 65%),
+    linear-gradient(180deg, rgba(108,92,255,.04), rgba(108,92,255,0) 360px);
+}
+@media (prefers-color-scheme: dark) {
+html[data-palette="indigo"] {
+  --bg: #080714; --text: #FFFFFF; --text-secondary: #A8A6C4;
+  --blue: #A9A2FF; --blue-press: #5546E6; --brand: #A9A2FF;
+  --green: #5FD68A; --red: #FF7B9C; --orange: #FFB340;
+  --btn: #5546E6; --bright: #8C80FF; --bright-rgb: 140,128,255; --accent-rgb: 169,162,255;
+  --ambient:
+    radial-gradient(120% 55% at 100% -8%, rgba(140,128,255,.26), transparent 62%),
+    radial-gradient(90% 45% at -12% 18%, rgba(169,162,255,.16), transparent 65%),
+    linear-gradient(180deg, rgba(140,128,255,.06), rgba(140,128,255,0) 360px);
+}
+}
+html[data-palette="coral"] {
+  --bg: #FDF3EF; --text: #1C100C; --text-secondary: #6B5650;
+  --blue: #B5381F; --blue-press: #B5381F; --brand: #B5381F;
+  --green: #1F7A3A; --red: #B3261E; --orange: #8A5300;
+  --btn: #B5381F; --bright: #FF7A59; --bright-rgb: 255,122,89; --accent-rgb: 181,56,31;
+  --ambient:
+    radial-gradient(120% 55% at 100% -8%, rgba(255,122,89,.20), transparent 62%),
+    radial-gradient(90% 45% at -12% 18%, rgba(194,65,42,.10), transparent 65%),
+    linear-gradient(180deg, rgba(255,122,89,.04), rgba(255,122,89,0) 360px);
+}
+@media (prefers-color-scheme: dark) {
+html[data-palette="coral"] {
+  --bg: #120A08; --text: #FFFFFF; --text-secondary: #BFA9A2;
+  --blue: #FF9E85; --blue-press: #C2412A; --brand: #FF9E85;
+  --green: #5FD68A; --red: #FF7B72; --orange: #FFB340;
+  --btn: #C2412A; --bright: #FF8A6B; --bright-rgb: 255,138,107; --accent-rgb: 255,158,133;
+  --ambient:
+    radial-gradient(120% 55% at 100% -8%, rgba(255,138,107,.26), transparent 62%),
+    radial-gradient(90% 45% at -12% 18%, rgba(255,158,133,.16), transparent 65%),
+    linear-gradient(180deg, rgba(255,138,107,.06), rgba(255,138,107,0) 360px);
+}
+}
+html[data-palette="lilac"] {
+  --bg: #F5F1FB; --text: #120C1C; --text-secondary: #5F5670;
+  --blue: #7B3FD1; --blue-press: #7B3FD1; --brand: #7B3FD1;
+  --green: #1F7A3A; --red: #C42E55; --orange: #8A5300;
+  --btn: #7B3FD1; --bright: #A06BF0; --bright-rgb: 160,107,240; --accent-rgb: 123,63,209;
+  --ambient:
+    radial-gradient(120% 55% at 100% -8%, rgba(160,107,240,.20), transparent 62%),
+    radial-gradient(90% 45% at -12% 18%, rgba(123,63,209,.10), transparent 65%),
+    linear-gradient(180deg, rgba(160,107,240,.04), rgba(160,107,240,0) 360px);
+}
+@media (prefers-color-scheme: dark) {
+html[data-palette="lilac"] {
+  --bg: #0C0814; --text: #FFFFFF; --text-secondary: #AFA6C2;
+  --blue: #C9A8FF; --blue-press: #7B45D6; --brand: #C9A8FF;
+  --green: #5FD68A; --red: #FF7BA0; --orange: #FFB340;
+  --btn: #7B45D6; --bright: #B388FF; --bright-rgb: 179,136,255; --accent-rgb: 201,168,255;
+  --ambient:
+    radial-gradient(120% 55% at 100% -8%, rgba(179,136,255,.26), transparent 62%),
+    radial-gradient(90% 45% at -12% 18%, rgba(201,168,255,.16), transparent 65%),
+    linear-gradient(180deg, rgba(179,136,255,.06), rgba(179,136,255,0) 360px);
+}
+}
+html[data-palette="berry"] {
+  --bg: #FBF0F7; --text: #1C0A15; --text-secondary: #6A5462;
+  --blue: #B5177A; --blue-press: #B5177A; --brand: #B5177A;
+  --green: #1F7A3A; --red: #B3261E; --orange: #8A5300;
+  --btn: #B5177A; --bright: #E0409E; --bright-rgb: 224,64,158; --accent-rgb: 181,23,122;
+  --ambient:
+    radial-gradient(120% 55% at 100% -8%, rgba(224,64,158,.20), transparent 62%),
+    radial-gradient(90% 45% at -12% 18%, rgba(181,23,122,.10), transparent 65%),
+    linear-gradient(180deg, rgba(224,64,158,.04), rgba(224,64,158,0) 360px);
+}
+@media (prefers-color-scheme: dark) {
+html[data-palette="berry"] {
+  --bg: #120710; --text: #FFFFFF; --text-secondary: #BCA6B5;
+  --blue: #F58ACB; --blue-press: #B5177A; --brand: #F58ACB;
+  --green: #5FD68A; --red: #FF7B72; --orange: #FFB340;
+  --btn: #B5177A; --bright: #EE5FB4; --bright-rgb: 238,95,180; --accent-rgb: 245,138,203;
+  --ambient:
+    radial-gradient(120% 55% at 100% -8%, rgba(238,95,180,.26), transparent 62%),
+    radial-gradient(90% 45% at -12% 18%, rgba(245,138,203,.16), transparent 65%),
+    linear-gradient(180deg, rgba(238,95,180,.06), rgba(238,95,180,0) 360px);
+}
+}
+html[data-palette="navy"] {
+  --bg: #F1F3F7; --text: #0B1220; --text-secondary: #56607A;
+  --blue: #1F3A68; --blue-press: #1F3A68; --brand: #1F3A68;
+  --green: #1F7A3A; --red: #B3261E; --orange: #8A5300;
+  --btn: #1F3A68; --bright: #1F3A68; --bright-rgb: 31,58,104; --accent-rgb: 31,58,104;
+  --ambient:
+    radial-gradient(120% 55% at 100% -8%, rgba(31,58,104,.20), transparent 62%),
+    radial-gradient(90% 45% at -12% 18%, rgba(31,58,104,.10), transparent 65%),
+    linear-gradient(180deg, rgba(31,58,104,.04), rgba(31,58,104,0) 360px);
+}
+@media (prefers-color-scheme: dark) {
+html[data-palette="navy"] {
+  --bg: #070B14; --text: #FFFFFF; --text-secondary: #A3ADC2;
+  --blue: #9DB7E8; --blue-press: #2C4A80; --brand: #9DB7E8;
+  --green: #5FD68A; --red: #FF7B72; --orange: #FFB340;
+  --btn: #2C4A80; --bright: #9DB7E8; --bright-rgb: 157,183,232; --accent-rgb: 157,183,232;
+  --ambient:
+    radial-gradient(120% 55% at 100% -8%, rgba(157,183,232,.26), transparent 62%),
+    radial-gradient(90% 45% at -12% 18%, rgba(157,183,232,.16), transparent 65%),
+    linear-gradient(180deg, rgba(157,183,232,.06), rgba(157,183,232,0) 360px);
+}
+}
+html[data-palette="teal"] {
+  --bg: #EFF8F9; --text: #08171A; --text-secondary: #4F6368;
+  --blue: #0B7285; --blue-press: #0B7285; --brand: #0B7285;
+  --green: #1F7A3A; --red: #C42E55; --orange: #8A5300;
+  --btn: #0B7285; --bright: #12B5C9; --bright-rgb: 18,181,201; --accent-rgb: 11,114,133;
+  --ambient:
+    radial-gradient(120% 55% at 100% -8%, rgba(18,181,201,.20), transparent 62%),
+    radial-gradient(90% 45% at -12% 18%, rgba(11,114,133,.10), transparent 65%),
+    linear-gradient(180deg, rgba(18,181,201,.04), rgba(18,181,201,0) 360px);
+}
+@media (prefers-color-scheme: dark) {
+html[data-palette="teal"] {
+  --bg: #051012; --text: #FFFFFF; --text-secondary: #9FB4B8;
+  --blue: #4FD8E6; --blue-press: #0B7285; --brand: #4FD8E6;
+  --green: #5FD68A; --red: #FF7B72; --orange: #FFB340;
+  --btn: #0B7285; --bright: #2FC4D6; --bright-rgb: 47,196,214; --accent-rgb: 79,216,230;
+  --ambient:
+    radial-gradient(120% 55% at 100% -8%, rgba(47,196,214,.26), transparent 62%),
+    radial-gradient(90% 45% at -12% 18%, rgba(79,216,230,.16), transparent 65%),
+    linear-gradient(180deg, rgba(47,196,214,.06), rgba(47,196,214,0) 360px);
+}
+}
+html[data-palette="classic"] {
+  --bg: #F2F2F7; --text: #000000; --text-secondary: #5F5F64;
+  --blue: #1F7A3A; --blue-press: #217F39; --brand: #1F7A3A;
+  --green: #1F7A3A; --red: #C62828; --orange: #8A5300;
+  --btn: #217F39; --bright: #1F7A3A; --bright-rgb: 31,122,58; --accent-rgb: 31,122,58;
+  --ambient: linear-gradient(180deg, rgba(52,199,89,.05), rgba(52,199,89,0) 320px);
+}
+@media (prefers-color-scheme: dark) {
+html[data-palette="classic"] {
+  --bg: #000000; --text: #FFFFFF; --text-secondary: #A1A1A6;
+  --blue: #4CD97B; --blue-press: #217F39; --brand: #4CD97B;
+  --green: #4CD97B; --red: #FF6961; --orange: #FFB340;
+  --btn: #217F39; --bright: #4CD97B; --bright-rgb: 76,217,123; --accent-rgb: 76,217,123;
+  --ambient: linear-gradient(180deg, rgba(52,199,89,.07), rgba(52,199,89,0) 320px);
+}
+}
+
+/* ===== Colour palettes (user choice, More > Appearance). Values from the palette mockups. ===== */
+html[data-palette] .primary, html[data-palette] .pk-primary { background: var(--btn); }
+html[data-palette] .primary:active, html[data-palette] .pk-primary:active { background: var(--btn); filter: brightness(.92); }
+html[data-palette] .tabbar button.active { color: var(--brand); background: rgba(var(--bright-rgb), .16); }
+@media (prefers-color-scheme: dark) { html[data-palette] .tabbar button.active { background: rgba(var(--bright-rgb), .22); } }
+html[data-palette] .bars button .col { background: var(--bright); }
+html[data-palette] .switch.on { background: var(--btn); }
+html[data-palette] .tag-salary { background: rgba(var(--bright-rgb), .14); color: var(--brand); }
+html[data-palette] .mono { --mono: var(--brand) !important; }
+html[data-palette] .field:focus, html[data-palette] .select-wrap:focus-within { box-shadow: 0 0 0 3px rgba(var(--accent-rgb), .25); border-color: rgba(var(--accent-rgb), .55); }
+
+/* Appearance: palette swatch grid + live preview */
+.ap-card { padding: 14px; }
+.ap-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 2px 2px 12px; border-bottom: 0.5px solid var(--separator); margin-bottom: 12px; }
+.ap-row .title { font-size: 17px; }
+.ap-row .sub { font-size: 13px; color: var(--text-secondary); margin-top: 2px; }
+.ap-mode { font-size: 14px; font-weight: 600; color: var(--text-secondary); background: var(--fill); border-radius: 8px; padding: 5px 10px; white-space: nowrap; }
+.ap-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 8px; }
+@media (min-width: 600px) { .ap-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
+.ap-sw { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px 2px; border-radius: 12px; text-align: center; touch-action: manipulation; }
+.ap-sw .ap-dot { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; border: 2px solid transparent; box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); position: relative; }
+.ap-sw .ap-dot i { position: absolute; right: -2px; bottom: -2px; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--card); }
+.ap-sw.on .ap-dot { border-color: var(--text); }
+.ap-sw .ap-name { font-size: 12px; line-height: 1.2; color: var(--text); font-weight: 500; }
+.ap-sw.on .ap-name { font-weight: 700; }
+.ap-sw:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.ap-preview { margin-top: 14px; border: 1px solid var(--glass-border); border-radius: 14px; padding: 14px; background: var(--bg); }
+.ap-preview .ap-pv-label { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .3px; color: var(--text-secondary); }
+.ap-preview .ap-pv-amt { font-size: 28px; font-weight: 700; color: var(--green); letter-spacing: -.6px; margin: 2px 0 10px; }
+.ap-preview .ap-pv-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ap-preview .ap-pv-btn { background: var(--btn); color: #fff; font-weight: 600; font-size: 15px; border-radius: 10px; padding: 9px 16px; }
+.ap-preview .ap-pv-link { color: var(--blue); font-weight: 600; font-size: 15px; }
+.ap-preview .ap-pv-tab { display: inline-flex; align-items: center; gap: 5px; color: var(--brand); background: rgba(var(--bright-rgb), .16); border-radius: 14px; padding: 5px 11px; font-size: 13px; font-weight: 600; }
+.ap-preview .ap-pv-bars { display: flex; align-items: flex-end; gap: 5px; height: 30px; margin-left: auto; }
+.ap-preview .ap-pv-bars span { width: 8px; border-radius: 3px; background: var(--bright); display: block; }
+.ap-preview .switch { pointer-events: none; }
+.pk-palette { margin: 0 0 18px; }
+.pk-palette .ap-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.pk-palette .pk-skip { display: block; margin: 10px auto 0; color: var(--blue); font-size: 15px; font-weight: 600; padding: 6px 10px; }
 </style>
 </head>
 <body>
@@ -2863,7 +3068,9 @@ input[type="date"]::-webkit-calendar-picker-indicator { margin: 0; }
       appLock: !!x.appLock,
       lockAfterMin: after,
       hideInSwitcher: x.hideInSwitcher !== false,
-      encryptBackups: x.encryptBackups !== false
+      encryptBackups: x.encryptBackups !== false,
+      palette: PALETTE_IDS.indexOf(x.palette) >= 0 ? x.palette : null,   // colour palette (app-wide); null = not chosen yet
+      palettePromptDone: !!x.palettePromptDone
     };
   }
 
@@ -2885,8 +3092,13 @@ input[type="date"]::-webkit-calendar-picker-indicator { margin: 0; }
      dataVersion 1: { version: 2, profiles: [...] } without a dataVersion field (web v2-v12, iOS app 1.0)
      dataVersion 2: profiles normalized (income entries, savings, fixed bills, grocery lists, "Weekly staples" -> "Weekly")
      dataVersion 3: device privacy settings (store-name lookup, app lock, backup encryption)
+     dataVersion 4: colour palette. Saved data from before palettes existed gets Classic Green (the look it had).
      Migrations run in order on every load and are idempotent (running them again changes nothing). */
-  const DATA_VERSION = 3;
+  const DATA_VERSION = 4;
+  /* Colour palettes. DEFAULT_PALETTE is for new installs; people who already had Spare keep Classic Green. */
+  const DEFAULT_PALETTE = "indigo";
+  const EXISTING_USER_PALETTE = "classic";
+  const PALETTE_IDS = ["indigo", "coral", "lilac", "berry", "navy", "teal", "classic"];
   function detectDataVersion(parsed) {
     if (!parsed || typeof parsed !== "object") return null;
     if (typeof parsed.dataVersion === "number" && isFinite(parsed.dataVersion)) return parsed.dataVersion;
@@ -2897,12 +3109,22 @@ input[type="date"]::-webkit-calendar-picker-indicator { margin: 0; }
   const DATA_MIGRATIONS = [
     { to: 1, name: "single profile -> household profiles", run: function (d, today) { return Object.assign(migrateStorage(d, today), { privacy: d.privacy }); } },
     { to: 2, name: "normalize profiles", run: function (d, today) { return Object.assign(migrateStorage(d, today), { privacy: d.privacy }); } },
-    { to: 3, name: "privacy settings", run: function (d) { d.privacy = sanitizePrivacy(d.privacy); return d; } }
+    { to: 3, name: "privacy settings", run: function (d) { d.privacy = sanitizePrivacy(d.privacy); return d; } },
+    { to: 4, name: "colour palette (existing users keep Classic Green)", run: function (d) {
+      const pr = (d.privacy && typeof d.privacy === "object") ? d.privacy : {};
+      if (PALETTE_IDS.indexOf(pr.palette) < 0) pr.palette = EXISTING_USER_PALETTE;
+      pr.palettePromptDone = true;
+      d.privacy = pr;
+      return d;
+    } }
   ];
   function migrateData(parsed, today) {
     const from = detectDataVersion(parsed);
     let d;
-    if (from === null) d = migrateStorage(null, today);           // nothing saved (or unreadable): fresh household
+    if (from === null) {                                          // nothing saved (or unreadable): fresh household
+      d = migrateStorage(null, today);
+      d.privacy = Object.assign({}, d.privacy, { palette: DEFAULT_PALETTE, palettePromptDone: false });
+    }
     else {
       d = JSON.parse(JSON.stringify(parsed));
       DATA_MIGRATIONS.forEach(function (m) { if (from < m.to) d = m.run(d, today); });
@@ -3221,6 +3443,8 @@ input[type="date"]::-webkit-calendar-picker-indicator { margin: 0; }
     detectDataVersion: detectDataVersion,
     migrateData: migrateData,
     sanitizePrivacy: sanitizePrivacy,
+    PALETTE_IDS: PALETTE_IDS,
+    DEFAULT_PALETTE: DEFAULT_PALETTE,
     BACKUP_FORMAT: BACKUP_FORMAT,
     BACKUP_ITERATIONS: BACKUP_ITERATIONS,
     cryptoAvailable: cryptoAvailable,
@@ -3626,6 +3850,7 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
       db.signupBonusOverrides = migrated.signupBonusOverrides || {};
       db.customSignupOffers = migrated.customSignupOffers || [];
       db.ownerEditSignup = !!migrated.ownerEditSignup;
+      applyPalette();
       const cur = db.profiles.find(function (p) { return p.id === db.currentProfileId; }) || db.profiles[0];
       if (cur) applyProfileToState(cur);
       else refreshFormatters();
@@ -3633,6 +3858,7 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
     } catch (e) {
       console.warn("Could not load saved data", e);
       const migrated = L.migrateStorage(null, new Date());
+      db.privacy = L.sanitizePrivacy({ palette: EXISTING_USER_PALETTE, palettePromptDone: true });
       db.profiles = migrated.profiles;
       db.currentProfileId = migrated.currentProfileId;
       db.signupBonusOverrides = migrated.signupBonusOverrides || {};
@@ -3788,6 +4014,90 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
     const text = new Intl.DateTimeFormat(loc, { hour: "numeric", minute: "2-digit" }).format(now);
     el.textContent = text;
     document.querySelectorAll(".gate-clock").forEach(function (g) { g.textContent = text; });
+  }
+
+
+
+  /* ---- Colour palettes (app-wide, stored in db.privacy.palette) ---- */
+  const PALETTES = [
+    { id: "indigo", name: "Electric Indigo", light: { accent: "#4B3BE0", bright: "#6C5CFF", bg: "#F2F1FC" }, dark: { accent: "#A9A2FF", bright: "#8C80FF", bg: "#080714" } },
+    { id: "coral", name: "Coral / Peach", light: { accent: "#B5381F", bright: "#FF7A59", bg: "#FDF3EF" }, dark: { accent: "#FF9E85", bright: "#FF8A6B", bg: "#120A08" } },
+    { id: "lilac", name: "Lilac / Plum", light: { accent: "#7B3FD1", bright: "#A06BF0", bg: "#F5F1FB" }, dark: { accent: "#C9A8FF", bright: "#B388FF", bg: "#0C0814" } },
+    { id: "berry", name: "Berry / Magenta", light: { accent: "#B5177A", bright: "#E0409E", bg: "#FBF0F7" }, dark: { accent: "#F58ACB", bright: "#EE5FB4", bg: "#120710" } },
+    { id: "navy", name: "Navy", light: { accent: "#1F3A68", bright: "#1F3A68", bg: "#F1F3F7" }, dark: { accent: "#9DB7E8", bright: "#9DB7E8", bg: "#070B14" } },
+    { id: "teal", name: "Bright Teal / Aqua", light: { accent: "#0B7285", bright: "#12B5C9", bg: "#EFF8F9" }, dark: { accent: "#4FD8E6", bright: "#2FC4D6", bg: "#051012" } },
+    { id: "classic", name: "Classic Green", light: { accent: "#1F7A3A", bright: "#1F7A3A", bg: "#F2F2F7" }, dark: { accent: "#4CD97B", bright: "#4CD97B", bg: "#000000" } }
+  ];
+  const PALETTE_HINT_KEY = "spare-palette";
+  function currentPaletteId() {
+    const p = db.privacy && db.privacy.palette;
+    return L.PALETTE_IDS.indexOf(p) >= 0 ? p : "classic";
+  }
+  function paletteById(id) { return PALETTES.find(function (p) { return p.id === id; }) || PALETTES[PALETTES.length - 1]; }
+  function isDarkMode() { return !!(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches); }
+  function applyPalette() {
+    const id = currentPaletteId();
+    document.documentElement.setAttribute("data-palette", id);
+    try { localStorage.setItem(PALETTE_HINT_KEY, id); } catch (e) {}
+    updateThemeColor();
+  }
+  // Browser/PWA status bar tint and the iOS status bar area follow the palette background.
+  function updateThemeColor() {
+    const pal = paletteById(currentPaletteId());
+    document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) {
+      const dark = /dark/.test(m.getAttribute("media") || "");
+      m.setAttribute("content", dark ? pal.dark.bg : pal.light.bg);
+    });
+  }
+  try { if (window.matchMedia) window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function () { updateThemeColor(); refreshAppearance(); }); } catch (e) {}
+  function setPalette(id) {
+    if (L.PALETTE_IDS.indexOf(id) < 0) return;
+    db.privacy = L.sanitizePrivacy(db.privacy);
+    db.privacy.palette = id;
+    db.privacy.palettePromptDone = true;
+    persistDb();
+    applyPalette();
+  }
+  function paletteGridHtml(selected) {
+    const dark = isDarkMode();
+    return '<div class="ap-grid" role="radiogroup" aria-label="Colour palette">' + PALETTES.map(function (p) {
+      const c = dark ? p.dark : p.light;
+      const on = p.id === selected;
+      return '<button type="button" class="ap-sw' + (on ? " on" : "") + '" role="radio" aria-checked="' + (on ? "true" : "false") + '" data-palette-pick="' + p.id + '" aria-label="' + esc(p.name) + '">' +
+        '<span class="ap-dot" style="background:' + c.accent + '">' + (on ? '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : "") +
+        '<i style="background:' + c.bright + '"></i></span>' +
+        '<span class="ap-name">' + esc(p.name) + "</span></button>";
+    }).join("") + "</div>";
+  }
+  function appearancePreviewHtml() {
+    return '<div class="ap-preview" id="ap-preview"><div class="ap-pv-label">Preview · left this month</div><div class="ap-pv-amt">$1,240.00</div>' +
+      '<div class="ap-pv-row"><span class="ap-pv-btn">Primary button</span><span class="ap-pv-link">Link</span>' +
+      '<span class="ap-pv-tab">Active tab</span><span class="switch on" aria-hidden="true"><i></i></span>' +
+      '<span class="ap-pv-bars" aria-hidden="true"><span style="height:40%"></span><span style="height:70%"></span><span style="height:55%"></span><span style="height:100%"></span></span></div></div>';
+  }
+  function showPalettePrompt() {
+    const p = db.privacy || {};
+    return !p.palettePromptDone && !sessionUnlocked;
+  }
+  function appearanceSectionHtml() {
+    const dark = isDarkMode();
+    return '<h2 class="group-title">Appearance</h2>' +
+      '<div class="card ap-card" id="appearance-card">' +
+        '<div class="ap-row"><span><div class="title">Light or dark</div><div class="sub">Follows your device setting.</div></span><span class="ap-mode" id="ap-mode">' + (dark ? "Dark" : "Light") + "</span></div>" +
+        '<div class="title" style="font-size:17px;margin:0 2px 8px">Colour palette</div>' +
+        paletteGridHtml(currentPaletteId()) +
+        appearancePreviewHtml() +
+      "</div>" +
+      '<p class="hint">The palette is saved on this device and used by every profile.</p>';
+  }
+  function refreshAppearance() {
+    const card = document.getElementById("appearance-card");
+    if (!card) return;
+    const tmp = document.createElement("div");
+    tmp.innerHTML = appearanceSectionHtml();
+    const h = card.previousElementSibling;
+    if (h && h.classList.contains("group-title")) h.replaceWith(tmp.querySelector(".group-title"));
+    card.replaceWith(tmp.querySelector(".ap-card"));
   }
 
 
@@ -4186,6 +4496,8 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
           '<span class="grow"><div class="title">' + esc(p.name) + '</div><div class="sub">' + sub(p) + "</div></span>" +
           (locked && !managing ? '<span class="pk-lock" aria-label="PIN required">' + lockIcon + "</span>" : "") + chev + "</button>";
       }).join("") + "</div>" +
+      (!managing && showPalettePrompt() ? '<div class="card pk-palette" id="pk-palette"><div class="pk-head" style="margin:0 2px 10px"><h2>Colour palette</h2></div>' + paletteGridHtml(currentPaletteId()) +
+        '<button type="button" class="pk-skip" id="pk-palette-skip">Skip for now</button></div>' : "") +
       (managing ? "" :
         (single ? '<button type="button" class="primary pk-primary" data-pick="' + esc(only.id) + '">' + (onlyLocked ? "Enter PIN" : "Continue") + "</button>" : "") +
         '<button type="button" class="pk-add" id="pg-add">' + plus + " Add profile</button>" +
@@ -6663,6 +6975,7 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
         "</button>" +
       "</div>" +
       '<p class="hint">The eye in the top-right corner hides or shows amounts on every tab. Your choice is saved on this profile.</p>' +
+      appearanceSectionHtml() +
       '<h2 class="group-title">Settings</h2>' +
       '<div class="group">' +
         '<button type="button" class="toggle-row" id="btn-owner-edit-signup" style="width:100%;text-align:left">' +
@@ -7934,6 +8247,14 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
     }
     const exportBtn = e.target.closest("#btn-export-csv");
     if (exportBtn) return void exportCsv();
+    const palPick = e.target.closest("#appearance-card [data-palette-pick]");
+    if (palPick) {
+      setPalette(palPick.getAttribute("data-palette-pick"));
+      refreshAppearance();
+      const again = document.querySelector('#appearance-card [data-palette-pick="' + currentPaletteId() + '"]');
+      if (again) try { again.focus({ preventScroll: true }); } catch (e2) {}
+      return;
+    }
     const aff = e.target.closest("#btn-affiliate");
     if (aff) {
       db.affiliateDisclosure = !db.affiliateDisclosure;
@@ -8144,6 +8465,19 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
         return;
       }
       if (sessionUnlocked) hideProfileGate();
+      return;
+    }
+    const gatePal = e.target.closest("#profile-gate [data-palette-pick]");
+    if (gatePal) {
+      setPalette(gatePal.getAttribute("data-palette-pick"));
+      renderGate();
+      return;
+    }
+    if (e.target.closest("#pk-palette-skip")) {
+      db.privacy = L.sanitizePrivacy(db.privacy);
+      db.privacy.palettePromptDone = true;
+      persistDb();
+      renderGate();
       return;
     }
     const pick = e.target.closest("[data-pick]");
@@ -8359,8 +8693,10 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
         items: (t.items || []).slice(-3).reverse().map(function (it) { return { name: String(it.name || "Item").slice(0, 40), price: it.price === "" || it.price == null ? "" : m(L.groceryLineTotal(it)) }; })
       };
     }
+    const pal = paletteById(currentPaletteId());
     return {
       v: 1, updated: new Date().toISOString(), hidden: hidden,
+      accentLight: pal.light.accent, accentDark: pal.dark.accent, brightLight: pal.light.bright, brightDark: pal.dark.bright,
       title: over ? "Over budget" : "Left this month",
       left: m(over ? spending - income : income - spending), over: over,
       spentPct: income > 0 ? Math.max(0, Math.min(999, Math.round(spending / income * 100))) : (spending > 0 ? 100 : 0),

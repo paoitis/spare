@@ -14,6 +14,8 @@ struct WData: Codable {
     var v: Int?; var updated: String?; var hidden: Bool?
     var title: String; var left: String; var over: Bool?; var spentPct: Int?
     var spent: String?; var income: String?; var bills: [WBill]?; var grocery: WGrocery?
+    // Colour palette chosen in the app (hex). Missing in data written by older versions: fall back to Spare green.
+    var accentLight: String?; var accentDark: String?; var brightLight: String?; var brightDark: String?
 }
 
 enum SpareStoreReader {
@@ -43,6 +45,19 @@ struct SpareProvider: TimelineProvider {
 }
 
 let spareGreen = Color(red: 0.20, green: 0.78, blue: 0.35)
+
+func spareHexColor(_ hex: String?) -> Color? {
+    guard var h = hex?.trimmingCharacters(in: .whitespaces), !h.isEmpty else { return nil }
+    if h.hasPrefix("#") { h.removeFirst() }
+    guard h.count == 6, let v = UInt32(h, radix: 16) else { return nil }
+    return Color(red: Double((v >> 16) & 0xFF) / 255, green: Double((v >> 8) & 0xFF) / 255, blue: Double(v & 0xFF) / 255)
+}
+
+/// Palette accent for widget fills; Spare green when the app has not written a palette yet.
+func spareAccent(_ d: WData?, dark: Bool, bright: Bool = false) -> Color {
+    let hex = bright ? (dark ? d?.brightDark : d?.brightLight) : (dark ? d?.accentDark : d?.accentLight)
+    return spareHexColor(hex) ?? (bright ? (spareHexColor(dark ? d?.accentDark : d?.accentLight) ?? spareGreen) : spareGreen)
+}
 let spareRed = Color(red: 1.0, green: 0.27, blue: 0.23)
 
 extension View {
@@ -62,11 +77,13 @@ struct RefreshView: View {
 
 struct SpendBar: View {
     let pct: Int
+    var data: WData? = nil
+    @Environment(\.colorScheme) var colorScheme
     var body: some View {
         GeometryReader { g in
             ZStack(alignment: .leading) {
                 Capsule().fill(Color.secondary.opacity(0.25))
-                Capsule().fill(pct > 100 ? spareRed : spareGreen).frame(width: g.size.width * CGFloat(min(pct, 100)) / 100)
+                Capsule().fill(pct > 100 ? spareRed : spareAccent(data, dark: colorScheme == .dark, bright: true)).frame(width: g.size.width * CGFloat(min(pct, 100)) / 100)
             }
         }.frame(height: 6)
     }
@@ -116,7 +133,7 @@ struct SummaryView: View {
             Text(d.title).font(.caption).foregroundColor(.secondary)
             Text(d.left).font(.title2.weight(.bold)).foregroundColor((d.over ?? false) ? spareRed : .primary).minimumScaleFactor(0.5).lineLimit(1)
             Spacer(minLength: 0)
-            SpendBar(pct: d.spentPct ?? 0)
+            SpendBar(pct: d.spentPct ?? 0, data: d)
             Text("\(d.spentPct ?? 0)% of income spent").font(.caption2).foregroundColor(.secondary)
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -125,6 +142,7 @@ struct SummaryView: View {
 struct GroceryView: View {
     @Environment(\.widgetFamily) var family
     let entry: SpareEntry
+    @Environment(\.colorScheme) var colorScheme
     func link(_ action: String) -> URL {
         let id = entry.data?.grocery?.listId ?? ""
         return URL(string: "spare://grocery/\(action)" + (id.isEmpty ? "" : "?list=\(id)"))!
@@ -148,8 +166,8 @@ struct GroceryView: View {
             Spacer(minLength: 0)
             if family == .systemMedium {
                 HStack(spacing: 8) {
-                    Link(destination: link("add")) { Label("Add", systemImage: "plus").font(.caption.weight(.semibold)).frame(maxWidth: .infinity).padding(.vertical, 6).background(Capsule().fill(spareGreen.opacity(0.25))) }
-                    Link(destination: link("photo")) { Label("Photo", systemImage: "camera").font(.caption.weight(.semibold)).frame(maxWidth: .infinity).padding(.vertical, 6).background(Capsule().fill(spareGreen.opacity(0.25))) }
+                    Link(destination: link("add")) { Label("Add", systemImage: "plus").font(.caption.weight(.semibold)).frame(maxWidth: .infinity).padding(.vertical, 6).background(Capsule().fill(spareAccent(entry.data, dark: colorScheme == .dark, bright: true).opacity(0.25))) }
+                    Link(destination: link("photo")) { Label("Photo", systemImage: "camera").font(.caption.weight(.semibold)).frame(maxWidth: .infinity).padding(.vertical, 6).background(Capsule().fill(spareAccent(entry.data, dark: colorScheme == .dark, bright: true).opacity(0.25))) }
                 }
             }
         }
