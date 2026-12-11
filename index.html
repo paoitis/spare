@@ -1203,6 +1203,36 @@ html { background: var(--bg); }
 .pa-attr { font-size: 11px; color: var(--text-tertiary); margin-top: 6px; }
 .pa-attr a { color: inherit; }
 .pa-copy { width: 100%; height: 38px; margin-top: 8px; font-size: 15px; font-weight: 600; }
+/* ===== Floating add button + add overlay ===== */
+.fab {
+  position: absolute; right: 18px; z-index: 20;
+  bottom: calc(var(--tab-h) + 18px + env(safe-area-inset-bottom, 0px));
+  width: 56px; height: 56px; border-radius: 50%;
+  display: grid; place-items: center;
+  color: var(--blue);
+  background: rgba(255,255,255,0.66);
+  border: 1px solid rgba(255,255,255,0.75);
+  -webkit-backdrop-filter: saturate(180%) blur(22px); backdrop-filter: saturate(180%) blur(22px);
+  box-shadow: 0 8px 24px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.6);
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent; cursor: pointer;
+  transition: transform .15s ease, opacity .15s ease;
+}
+.fab[hidden] { display: none; }
+.fab:active { transform: scale(.92); }
+@media (prefers-color-scheme: dark) {
+  .fab { background: rgba(58,58,62,0.66); border-color: rgba(255,255,255,0.16); box-shadow: 0 8px 24px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.12); }
+}
+.content.has-fab { padding-bottom: calc(64px + 36px + 84px + env(safe-area-inset-bottom, 0px)); }
+.add-overlay-custom { margin-top: 6px; }
+.add-overlay-custom .group-title { margin-top: 18px; }
+.gest { margin-bottom: 16px; }
+.gest-title { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .3px; color: var(--text-secondary); margin-bottom: 8px; }
+.gest-nums { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 8px; }
+.gest-k { font-size: 13px; color: var(--text-secondary); }
+.gest-v { font-size: 26px; font-weight: 800; letter-spacing: -0.6px; }
+.gest-empty { font-size: 17px; font-weight: 600; margin-bottom: 6px; }
+.staples-name-row { display: flex; align-items: center; gap: 10px; }
+.staples-name-row .field { flex: 1; min-width: 0; font-size: 20px; font-weight: 700; }
   </style>
 </head>
 <body>
@@ -1228,6 +1258,8 @@ html { background: var(--bg); }
   </header>
 
   <main class="content" id="content"></main>
+
+  <button type="button" class="fab" id="fab-add" aria-label="Add" hidden><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
 
   <nav class="tabbar" id="tabbar">
     <button data-tab="home" class="active" aria-label="Home">
@@ -1914,8 +1946,34 @@ html { background: var(--bg); }
     return best.slice(0, 60);
   }
 
+  // Grocery spending estimate from ACTUAL past dated grocery lists (their running totals), never from staples and never invented.
+  // Looks at lists dated within the last `weeks` weeks (default 12) that have a total above 0.
+  // Average weekly spend = total spent / number of weeks from the first counted list up to today (at least 1).
+  // Monthly projection = weekly x 52 / 12. Needs at least 2 lists, otherwise "not enough data".
+  function grocerySpendEstimate(trips, today, weeks) {
+    weeks = weeks || 12;
+    const now = startOfDay(today || new Date());
+    const from = new Date(now.getTime() - weeks * 7 * 86400000);
+    const used = [];
+    (Array.isArray(trips) ? trips : []).forEach(function (t) {
+      if (!t || !/^\d{4}-\d{2}-\d{2}$/.test(String(t.date || ""))) return;
+      const d = startOfDay(parseISODate(t.date));
+      if (isNaN(d.getTime()) || d < from || d > now) return;
+      const total = groceryTripTotals(t).total;
+      if (!(total > 0)) return;
+      used.push({ date: d, total: total });
+    });
+    if (used.length < 2) return { enough: false, lists: used.length, weeks: weeks, weekly: null, monthly: null, total: 0, spanWeeks: 0 };
+    let earliest = used[0].date, sum = 0;
+    used.forEach(function (u) { if (u.date < earliest) earliest = u.date; sum += u.total; });
+    const days = Math.round((now - earliest) / 86400000) + 1;
+    const spanWeeks = Math.max(1, days / 7);
+    const weekly = sum / spanWeeks;
+    return { enough: true, lists: used.length, weeks: weeks, weekly: roundMoney(weekly), monthly: roundMoney(weekly * 52 / 12), total: roundMoney(sum), spanWeeks: Math.round(spanWeeks * 10) / 10 };
+  }
+
   function defaultGroceryList() {
-    return { cycle: "weekly", nextDate: toISODate(new Date()), items: [] };
+    return { name: "Weekly staples", cycle: "weekly", nextDate: toISODate(new Date()), items: [] };
   }
 
   function daysUntil(iso, today) {
@@ -2359,7 +2417,7 @@ html { background: var(--bg); }
     d.fixedExpenses = Array.isArray(data.fixedExpenses) ? data.fixedExpenses : [];
     d.taxInputs = data.taxInputs && typeof data.taxInputs === "object" ? data.taxInputs : {};
     d.grocery = data.grocery && typeof data.grocery === "object"
-      ? { cycle: data.grocery.cycle === "bi-weekly" ? "bi-weekly" : "weekly", nextDate: data.grocery.nextDate || toISODate(new Date()), items: Array.isArray(data.grocery.items) ? data.grocery.items : [] }
+      ? { name: String(data.grocery.name || "").slice(0, 60) || "Weekly staples", cycle: data.grocery.cycle === "bi-weekly" ? "bi-weekly" : "weekly", nextDate: data.grocery.nextDate || toISODate(new Date()), items: Array.isArray(data.grocery.items) ? data.grocery.items : [] }
       : defaultGroceryList();
     d.groceryTrips = sanitizeGroceryTrips(data.groceryTrips);
     if (data.selectedMonth && /^\d{4}-\d{2}$/.test(data.selectedMonth)) d.selectedMonth = data.selectedMonth;
@@ -2809,6 +2867,7 @@ html { background: var(--bg); }
     GROCERY_AISLES: GROCERY_AISLES,
     groceryTripTotal: groceryTripTotal,
     groceryMonthlyEstimate: groceryMonthlyEstimate,
+    grocerySpendEstimate: grocerySpendEstimate,
     rollGroceryDate: rollGroceryDate,
     defaultGroceryList: defaultGroceryList,
     defaultGroceryTrip: defaultGroceryTrip,
@@ -3733,6 +3792,63 @@ html { background: var(--bg); }
     return tab;
   }
 
+  /* ---- Floating + button and add overlay (Subs, Income, Spending > Fixed) ---- */
+  function fabKind() {
+    if (state.tab === "subs") return "subs";
+    if (state.tab === "income") return "income";
+    if (state.tab === "expenses" && expView === "fixed") return "fixed";
+    return null;
+  }
+  function updateFab() {
+    const fab = document.getElementById("fab-add");
+    if (!fab) return;
+    const kind = fabKind();
+    fab.hidden = !kind;
+    fab.setAttribute("data-kind", kind || "");
+    fab.setAttribute("aria-label", kind === "fixed" ? "Add a bill" : kind === "income" ? "Add income" : "Add subscription");
+    document.getElementById("content").classList.toggle("has-fab", !!kind);
+  }
+  function openAddOverlay(kind) {
+    sheetMode = "addmenu";
+    sheetContext = { kind: kind };
+    let title, presets, form, label;
+    if (kind === "fixed") {
+      title = "Add a bill"; presets = fixedPresetGridHtml(); label = "Or add a custom bill";
+      form = fixedFormHtml({ name: "", category: "Housing", amount: "", frequency: "monthly", nextDue: todayISO() });
+    } else if (kind === "income") {
+      title = "Add income"; presets = incomeQuickAddHtml(); label = "Or add your own";
+      form = incomeFormHtml({ name: "", amount: "", frequency: "bi-weekly", type: "salary", nextPayment: todayISO() });
+    } else {
+      title = "Add subscription"; presets = subsQuickAddHtml(); label = "Or add your own";
+      form = subFormHtml(null);
+    }
+    openSheet(title, '<div class="add-overlay" data-kind="' + kind + '">' + presets +
+      '<h2 class="group-title add-overlay-custom">' + label + '</h2>' + form +
+      '<button type="button" class="primary" id="btn-overlay-save">Save</button></div>', { hideRight: true, left: "Close" });
+    if (kind === "fixed") {
+      const freq = document.getElementById("f-freq");
+      if (freq) freq.addEventListener("click", function (e) {
+        const b = e.target.closest("button[data-freq]"); if (!b) return;
+        freq.querySelectorAll("button").forEach(function (x) { x.classList.remove("on"); });
+        b.classList.add("on");
+      });
+    } else if (kind === "subs") {
+      const cycle = document.getElementById("f-cycle");
+      if (cycle) cycle.addEventListener("click", function (e) {
+        const b = e.target.closest("button[data-cycle]"); if (!b) return;
+        cycle.querySelectorAll("button").forEach(function (x) { x.classList.remove("on"); });
+        b.classList.add("on");
+      });
+    }
+  }
+  function saveAddOverlay() {
+    const kind = sheetContext && sheetContext.kind;
+    sheetContext = {};
+    if (kind === "fixed") { sheetMode = "fixed"; saveFixed(); }
+    else if (kind === "income") { sheetMode = "income"; saveIncome(); }
+    else { sheetMode = "sub"; saveSub(); }
+  }
+
   function render() {
     rollAllSubs();
     const tab = state.tab;
@@ -3755,6 +3871,7 @@ html { background: var(--bg); }
     updatePrivacyButton();
     updateAvatar();
     maybeNotifySales();
+    updateFab();
   }
 
   function donutSvg(totals) {
@@ -3817,7 +3934,7 @@ html { background: var(--bg); }
     const subPct = Math.min(100, (subs / denom) * 100);
     const fixedPct = Math.min(100 - subPct, (fixed / denom) * 100);
     const expPct = Math.min(100 - subPct - fixedPct, (exp / denom) * 100);
-    const groceryMonthly = L.groceryMonthlyEstimate(state.grocery);
+    const groceryEst = L.grocerySpendEstimate(state.groceryTrips, new Date(), 12);
     const payCount = summary.deposits.filter(function (d) { return d.type === "salary"; }).length;
 
     const upcoming = state.subscriptions.slice().sort(function (a, b) {
@@ -3847,7 +3964,7 @@ html { background: var(--bg); }
           '<div class="br"><span class="k">Salaries</span><span class="v tabular">' + esc(money(summary.salaries)) + "</span></div>" +
           '<div class="br"><span class="k">Benefits</span><span class="v tabular">' + esc(money(summary.benefits)) + "</span></div>" +
           '<div class="br total"><span class="k">Combined deposits</span><span class="v tabular">' + esc(money(summary.combined)) + "</span></div>" +
-          '<div class="br"><span class="k">Grocery list (est. monthly)</span><span class="v tabular">' + esc(money(groceryMonthly)) + "</span></div>" +
+          '<div class="br"><span class="k">Groceries (est. monthly, from past lists)</span><span class="v tabular">' + (groceryEst.enough ? esc(money(groceryEst.monthly)) : "—") + "</span></div>" +
         "</div>" +
       "</section>" +
       payBreakdownHtml(ymH) +
@@ -3904,7 +4021,11 @@ html { background: var(--bg); }
       '<div class="total-chip"><span class="k">Total monthly cost</span><span class="v tabular">' + esc(money(totalMonthlySubs())) + "</span></div>" +
       '<p class="hint" style="margin-top:-8px">Weekly costs are normalized × 52 ÷ 12. Yearly costs are divided by 12.</p>' +
       (list.length ? '<div class="group">' + list.map(subRow).join("") + "</div>" : '<div class="empty"><h3>No subscriptions</h3><p>Track renewals and what they cost each month.</p></div>') +
-      '<h2 class="group-title">Quick add</h2>' +
+'';
+  }
+
+  function subsQuickAddHtml() {
+    return '<h2 class="group-title">Quick add</h2>' +
       '<p class="presets-intro">' + (state.currency === "CAD"
         ? "Typical Canadian prices, marked as approximate — tap a service, then edit the amount, cycle, or renewal date before saving."
         : "Preset prices are Canadian approximations, so they are left blank in " + esc(state.currency) + ". Enter your own price — nothing is converted automatically.") + "</p>" +
@@ -3913,8 +4034,7 @@ html { background: var(--bg); }
         const price = (p.cost === "" || p.cost == null)
           ? "Enter your price"
           : (money(p.cost) + unit + (p.plan ? " · " + p.plan : ""));
-        return '<button type="button" class="preset" data-preset="' + i + '"><span class="approx">' + (p.priceNote ? esc(p.priceNote) : "Approx. · editable") + '</span><span class="pname">' + esc(p.name) + '</span><span class="pprice">' + esc(price) + "</span></button>";
-      }).join("") + "</div>";
+        return '<button type="button" class="preset" data-preset="' + i + '"><span class="approx">' + (p.priceNote ? esc(p.priceNote) : "Approx. · editable") + '</span><span class="pname">' + esc(p.name) + '</span><span class="pprice">' + esc(price) + "</span></button>";}).join("") + "</div>";
   }
 
   function renderIncome(root) {
@@ -3947,11 +4067,14 @@ html { background: var(--bg); }
           '<span class="meta"><div class="amount tabular">' + esc(money(L.monthlyIncomeAmount(i))) + '</div><div class="sub">avg/mo</div></span>' +
           '<svg class="chevron" width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 1l6 6-6 6"/></svg></button>';
       }).join("") + "</div>" : '<div class="empty"><h3>No income yet</h3><p>Add a salary or a benefit and the date it is paid. Amounts are never pre-filled.</p></div>') +
-      '<h2 class="group-title">' + esc(benefitHeading()) + "</h2>" +
+'';
+  }
+
+  function incomeQuickAddHtml() {
+    return '<h2 class="group-title">' + esc(benefitHeading()) + "</h2>" +
       '<p class="presets-intro">Presets fill the name, typical frequency, and a suggested payment date only. You enter the amount you actually receive.</p>' +
       '<div class="preset-grid" id="benefit-grid">' + currentBenefits().map(function (b, i) {
-        return '<button type="button" class="preset" data-benefit="' + i + '"><span class="approx">' + esc(freqLabel(b.frequency)) + '</span><span class="pname">' + esc(b.name) + '</span><span class="pprice">Amount left blank</span></button>';
-      }).join("") + "</div>";
+        return '<button type="button" class="preset" data-benefit="' + i + '"><span class="approx">' + esc(freqLabel(b.frequency)) + '</span><span class="pname">' + esc(b.name) + '</span><span class="pprice">Amount left blank</span></button>';}).join("") + "</div>";
   }
 
   function groceryItemSub(it) {
@@ -3975,13 +4098,27 @@ html { background: var(--bg); }
     renderGroceryLists(root);
   }
 
+  function groceryEstimateCardHtml(est) {
+    if (!est.enough) {
+      return '<div class="card gest" id="grocery-estimate"><div class="gest-title">Grocery estimate</div>' +
+        '<div class="gest-empty">Add a few grocery lists to see your estimate</div>' +
+        '<div class="sub">The estimate uses the running totals of your dated grocery lists from the last ' + est.weeks + ' weeks' + (est.lists === 1 ? " (1 so far)" : "") + '.</div></div>';
+    }
+    return '<div class="card gest" id="grocery-estimate"><div class="gest-title">Grocery estimate</div>' +
+      '<div class="gest-nums"><div><div class="gest-k">Average weekly</div><div class="gest-v tabular">' + esc(money(est.weekly)) + '</div></div>' +
+      '<div><div class="gest-k">Monthly projection</div><div class="gest-v tabular">' + esc(money(est.monthly)) + '</div></div></div>' +
+      '<div class="sub">Based on ' + est.lists + ' grocery lists from the last ' + est.weeks + ' weeks (' + esc(money(est.total)) + ' total over about ' + est.spanWeeks + (est.spanWeeks === 1 ? " week" : " weeks") + '). Monthly = weekly × 52 ÷ 12.</div></div>';
+  }
+
   function renderGroceryLists(root) {
     setNav("Groceries", '<button type="button" class="pill-btn" id="btn-add-glist" aria-label="New grocery list">＋ List</button>');
     const trips = (state.groceryTrips || []).slice().sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
     const staples = (state.grocery && state.grocery.items) || [];
-    const monthly = L.groceryMonthlyEstimate(state.grocery || L.defaultGroceryList());
+    const est = L.grocerySpendEstimate(state.groceryTrips, new Date(), 12);
+    const staplesName = (state.grocery && state.grocery.name) || "Weekly staples";
     root.innerHTML =
       '<div class="page-in">' +
+      groceryEstimateCardHtml(est) +
       (trips.length ? '<div class="group">' + trips.map(function (t) {
         const tot = L.groceryTripTotals(t);
         const photos = t.items.filter(function (i) { return i.thumb; }).length;
@@ -3995,7 +4132,7 @@ html { background: var(--bg); }
       '<h2 class="group-title">Weekly staples</h2>' +
       '<div class="group"><button type="button" class="row" id="btn-open-staples">' +
         '<span class="glyph" style="background:#FF9500">★</span>' +
-        '<span class="grow"><div class="title">Staples &amp; monthly estimate</div><div class="sub">' + staples.length + (staples.length === 1 ? " item" : " items") + " · about " + esc(money(monthly)) + "/month</div></span>" +
+        '<span class="grow"><div class="title">' + esc(staplesName) + '</div><div class="sub">Your regular items · reusable list · ' + staples.length + (staples.length === 1 ? " item" : " items") + "</div></span>" +
         '<svg class="chevron" width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 1l6 6-6 6"/></svg></button></div>' +
       '</div>';
   }
@@ -4390,6 +4527,29 @@ html { background: var(--bg); }
     }
   }
 
+  function startListFromStaples() {
+    const items = ((state.grocery && state.grocery.items) || []).filter(function (it) { return !it.unplanned; });
+    if (!items.length) return;
+    const t = L.defaultGroceryTrip(todayISO(), uid());
+    t.items = items.map(function (it) {
+      const q = parseInt(String(it.quantity || "1"), 10);
+      const price = it.estimatedPrice === "" || it.estimatedPrice == null || isNaN(Number(it.estimatedPrice)) ? "" : Number(it.estimatedPrice);
+      return { id: uid(), name: String(it.name || "Item"), price: price, mode: "qty", qty: q >= 1 ? q : 1, weight: "", unit: "kg", thumb: "", priceSource: "manual" };
+    });
+    state.groceryTrips = state.groceryTrips || [];
+    state.groceryTrips.push(t);
+    groceryTripId = t.id; groceryView = "list";
+    persist(); render();
+    showToast("List started from staples — prices are your saved estimates, edit as you shop");
+    const c = document.getElementById("content"); if (c) c.scrollTop = 0;
+  }
+  async function deleteStaples() {
+    const ok = await confirmDialog("Delete staples list?", "This removes every item in your staples list and resets its name. Your dated grocery lists are not affected. This can't be undone.", "Delete", true);
+    if (!ok) return;
+    state.grocery = L.defaultGroceryList();
+    persist(); render();
+  }
+
   function renderGroceryStaples(root) {
     setNav("Staples", '<button type="button" class="pill-btn" id="btn-add-gitem">＋ Item</button>');
     const g = state.grocery || L.defaultGroceryList();
@@ -4424,24 +4584,15 @@ html { background: var(--bg); }
       }).join("");
     }).join("") : "";
 
-    const days = g.nextDate ? L.daysUntil(g.nextDate) : null;
-    const when = days == null ? "Set a shopping date" : days === 0 ? "Today" : days === 1 ? "Tomorrow" : days < 0 ? "Overdue by " + (-days) + " days" : "In " + days + " days";
-
     root.innerHTML =
       '<button type="button" class="back-link" id="btn-gstaples-back"><svg width="9" height="15" viewBox="0 0 9 15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 1.5 1.5 7.5l6 6"/></svg> Shopping lists</button>' +
-      '<div class="total-chip"><span class="k">Estimated trip total</span><span class="v tabular">' + esc(money(trip)) + "</span></div>" +
-      '<div class="total-chip"><span class="k">Estimated monthly grocery cost</span><span class="v tabular">' + esc(money(monthly)) + "</span></div>" +
-      '<p class="hint" style="margin-top:-8px">Monthly cost is the trip estimate × 52 ÷ 12 for a weekly list, or × 26 ÷ 12 if you shop bi-weekly. Items without a price are left out of the estimate.</p>' +
-      '<div class="card" style="margin-bottom:16px">' +
-        '<div class="form-group" style="margin-bottom:12px"><label>Shopping cycle</label><div class="seg" id="g-cycle">' +
-          '<button type="button" data-gcycle="weekly" class="' + (g.cycle !== "bi-weekly" ? "on" : "") + '">Weekly</button>' +
-          '<button type="button" data-gcycle="bi-weekly" class="' + (g.cycle === "bi-weekly" ? "on" : "") + '">Bi-weekly</button>' +
-        "</div></div>" +
-        '<div class="form-group" style="margin-bottom:8px"><label for="g-next">Next shopping date</label><input class="field" id="g-next" type="date" value="' + esc(g.nextDate || "") + '"></div>' +
-        '<div class="sub" style="margin-bottom:12px">' + esc(when) + (items.length ? " · " + checked + " of " + items.length + " checked" : "") + "</div>" +
-        '<button type="button" class="primary" id="btn-new-trip">Start new trip</button>' +
+      '<div class="card" style="margin-bottom:14px">' +
+        '<div class="form-group" style="margin-bottom:8px"><label for="staples-name">List name</label><input class="field" id="staples-name" maxlength="60" value="' + esc(g.name || "Weekly staples") + '" autocomplete="off"></div>' +
+        '<p class="sub" style="margin:0">Your regular items · reusable list. Tap an item to edit or delete it, or use ＋ Item to add one.</p>' +
       "</div>" +
-      (items.length ? '<div class="group" style="padding-bottom:6px">' + listHtml + "</div>" : '<div class="empty"><h3>Your list is empty</h3><p>Add staples you buy every week or two. Check them off while you shop, then start a new trip to reuse the list.</p></div>');
+      '<button type="button" class="primary" id="btn-staples-to-list" style="margin-bottom:14px"' + (items.length ? "" : " disabled") + '>Start a grocery list from these items</button>' +
+      (items.length ? '<div class="group" style="padding-bottom:6px">' + listHtml + "</div>" : '<div class="empty"><h3>Your staples list is empty</h3><p>Add the items you buy regularly. Tap ＋ Item to add one.</p></div>') +
+      '<button type="button" class="destructive" id="btn-delete-staples">Delete staples list</button>';
   }
 
   /* ---- Spending: Overview / Variable / Fixed ---- */
@@ -4636,8 +4787,7 @@ html { background: var(--bg); }
       }).join("") + "</div>" : "") +
       '<h2 class="group-title">All fixed bills</h2>' +
       (sorted.length ? '<div class="group" id="fixed-list">' + sorted.map(fixedRowHtml).join("") + "</div>"
-        : '<div class="empty"><h3>No fixed bills yet</h3><p>Rent, utilities, insurance, loans and other bills that repeat. Pick a preset below or add a custom one.</p></div>') +
-      fixedPresetGridHtml();
+        : '<div class="empty"><h3>No fixed bills yet</h3><p>Rent, utilities, insurance, loans and other bills that repeat. Tap the + button to pick a preset or add a custom one.</p></div>');
   }
 
   function renderExpenses(root) {
@@ -6232,9 +6382,9 @@ html { background: var(--bg); }
      dedicated handler on the header (separate from the big content delegate) with a touchend fallback, so a
      problem anywhere else cannot swallow the tap on iPhone. */
   const HEADER_ACTIONS = {
-    "btn-add-sub": function () { openSubSheet(null); },
-    "btn-add-income": function () { openIncomeSheet({ name: "", amount: "", frequency: "bi-weekly", type: "salary", nextPayment: todayISO() }); },
-    "btn-add-fixed": function () { openFixedSheet({ name: "", category: "Housing", amount: "", frequency: "monthly", nextDue: todayISO() }); },
+    "btn-add-sub": function () { openAddOverlay("subs"); },
+    "btn-add-income": function () { openAddOverlay("income"); },
+    "btn-add-fixed": function () { openAddOverlay("fixed"); },
     "btn-add-gitem": function () { openGroceryItemSheet(null); },
     "btn-add-glist": function () { createTrip(); },
     "btn-add-gtitem": function () { openTripItemSheet(null); }
@@ -6289,6 +6439,11 @@ html { background: var(--bg); }
     inp.value = "";
     inp.click();
   }
+
+  document.getElementById("fab-add").addEventListener("click", function () {
+    const kind = fabKind();
+    if (kind) openAddOverlay(kind);
+  });
 
   document.getElementById("tabbar").addEventListener("click", function (e) {
     const b = e.target.closest("button[data-tab]");
@@ -6445,6 +6600,8 @@ html { background: var(--bg); }
     if (e.target.closest("#btn-add-glist-empty")) return void createTrip();
     if (e.target.closest("#btn-glist-back") || e.target.closest("#btn-gstaples-back")) { groceryView = "lists"; render(); return; }
     if (e.target.closest("#btn-open-staples")) { groceryView = "staples"; render(); return; }
+    if (e.target.closest("#btn-staples-to-list")) return void startListFromStaples();
+    if (e.target.closest("#btn-delete-staples")) return void deleteStaples();
     if (e.target.closest("#btn-gphoto")) { startPhotoFlow("gphoto-input"); return; }
     if (e.target.closest("#btn-gpick")) { startPhotoFlow("gpick-input"); return; }
     if (e.target.closest("#btn-delete-trip")) return void deleteTrip();
@@ -6561,6 +6718,7 @@ html { background: var(--bg); }
   });
   document.getElementById("sheet-body").addEventListener("click", async function (e) {
     if (e.target.closest("#btn-return-info")) return void copyReturnInfo();
+    if (e.target.closest("#btn-overlay-save")) return void saveAddOverlay();
     if (e.target.id === "ocr-fallback") {
       closeSheet();
       openExpSheet(null);
@@ -6625,6 +6783,7 @@ html { background: var(--bg); }
 
   document.getElementById("sheet-body").addEventListener("input", function () { if (sheetMode === "gtitem") updateTripPreview(); });
   document.getElementById("content").addEventListener("change", function (e) {
+    if (e.target && e.target.id === "staples-name") { state.grocery.name = e.target.value.trim().slice(0, 60) || "Weekly staples"; e.target.value = state.grocery.name; persist(); render(); return; }
     const t = currentTrip();
     if (!t || !e.target) return;
     if (e.target.id === "gt-date") { if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) t.date = e.target.value; else e.target.value = t.date; persist(); }
