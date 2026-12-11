@@ -2,6 +2,8 @@ import SwiftUI
 import UIKit
 import Capacitor
 import LocalAuthentication
+import Vision
+import WidgetKit
 
 public struct CapacitorView: UIViewControllerRepresentable {
     public func makeUIViewController(context: Context) -> CAPBridgeViewController {
@@ -56,7 +58,9 @@ public class SpareNativePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "biometryInfo", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "authenticate", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setPrivacyScreen", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "storageInfo", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "storageInfo", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "writeWidgetData", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "detectBarcodes", returnType: CAPPluginReturnPromise)
     ]
     private let ioQueue = DispatchQueue(label: "spare.storage")
 
@@ -90,6 +94,45 @@ public class SpareNativePlugin: CAPPlugin, CAPBridgedPlugin {
                     call.reject("locked: protected data unavailable", "locked")
                 }
             } catch { call.reject("storage error: \(error.localizedDescription)", "storage") }
+        }
+    }
+
+    // Widgets: write the display-ready summary into the shared App Group, then ask WidgetKit to refresh.
+    // If the App Group isn't available (e.g. a sideloader removed it), skip silently; the widget shows "Open Spare to refresh".
+    @objc func writeWidgetData(_ call: CAPPluginCall) {
+        let json = call.getString("json") ?? ""
+        guard !json.isEmpty, let data = json.data(using: .utf8) else { call.reject("no data"); return }
+        guard let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.setongames.spare") else {
+            call.resolve(["ok": false, "group": false]); return
+        }
+        do {
+            try data.write(to: dir.appendingPathComponent("widget.json"), options: [.atomic])
+            if #available(iOS 14.0, *) { WidgetCenter.shared.reloadAllTimelines() }
+            call.resolve(["ok": true, "group": true])
+        } catch {
+            call.resolve(["ok": false, "group": true, "error": error.localizedDescription])
+        }
+    }
+
+    // Barcodes: Apple Vision, fully on device. Returns EAN/UPC payloads only.
+    @objc func detectBarcodes(_ call: CAPPluginCall) {
+        var b64 = call.getString("image") ?? ""
+        if let comma = b64.firstIndex(of: ",") { b64 = String(b64[b64.index(after: comma)...]) }
+        guard let data = Data(base64Encoded: b64), let img = UIImage(data: data), let cg = img.cgImage else { call.reject("bad image"); return }
+        DispatchQueue.global(qos: .userInitiated).async {
+            let req = VNDetectBarcodesRequest()
+            req.symbologies = [.ean13, .ean8, .upce]
+            let handler = VNImageRequestHandler(cgImage: cg, options: [:])
+            do {
+                try handler.perform([req])
+                let codes: [[String: Any]] = (req.results ?? []).compactMap { obs in
+                    guard let v = obs.payloadStringValue else { return nil }
+                    return ["value": v, "symbology": obs.symbology.rawValue, "confidence": obs.confidence]
+                }
+                call.resolve(["ok": true, "codes": codes])
+            } catch {
+                call.resolve(["ok": false, "codes": [], "error": error.localizedDescription])
+            }
         }
     }
 

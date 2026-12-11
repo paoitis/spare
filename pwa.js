@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   // Keep in sync with version.json and VERSION in sw.js.
-  var SPARE_VERSION = "v13";
+  var SPARE_VERSION = "v14";
   var isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   var standalone = (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true;
   document.documentElement.classList.add(standalone ? "standalone" : "browser");

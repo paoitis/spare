@@ -1299,6 +1299,12 @@ html.is-locked #app { filter: blur(14px); }
   .fab { right: max(18px, calc(50% - 442px)); }
   .tile-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 }
+/* v14: barcode + product info in the item editor */
+.gt-off-img{display:flex;justify-content:center;margin:0 0 10px}
+.gt-off-img img{max-height:96px;max-width:60%;border-radius:10px;background:#fff;object-fit:contain}
+.gt-name-hint{color:var(--orange,#ff9500);margin:6px 2px 0}
+.gt-barcode{margin:6px 2px 0;font-size:12px}
+.gt-off-attr a{color:inherit;text-decoration:underline}
 </style>
 </head>
 <body>
@@ -1958,7 +1964,10 @@ html.is-locked #app { filter: blur(14px); }
             unit: i.unit === "lb" ? "lb" : "kg",
             thumb: typeof i.thumb === "string" && /^data:image\//.test(i.thumb) ? i.thumb : "",
             priceSource: i.priceSource === "photo" ? "photo" : "manual",
-            loc: sanitizeItemLoc(i.loc)
+            loc: sanitizeItemLoc(i.loc),
+            barcode: /^\d{8,14}$/.test(String(i.barcode || "")) ? String(i.barcode) : "",
+            nameSource: ["barcode", "label", "manual"].indexOf(i.nameSource) >= 0 ? i.nameSource : "",
+            productImage: /^https:\/\/images\.openfoodfacts\.org\//.test(String(i.productImage || "")) ? String(i.productImage).slice(0, 300) : ""
           };
         })
       };
@@ -1966,7 +1975,7 @@ html.is-locked #app { filter: blur(14px); }
   }
   // Read a shelf tag / label from OCR text. Returns what is actually printed; prices are never invented.
   // unitPrice entries are things like "$5.49/kg" or "$2.49 per lb" (loose produce sold by weight).
-  function parseShelfTag(text) {
+  function parseShelfTag(text, ocrLines) {
     const raw = String(text || "");
     const lines = raw.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
     const found = [];
@@ -1999,7 +2008,67 @@ html.is-locked #app { filter: blur(14px); }
       const pick = (dollars.length ? dollars : plain)[0];
       price = pick.value; alternatives = plain.length - 1;
     }
-    return { price: price, unit: unit, alternatives: alternatives, name: guessItemName(lines), rawText: raw };
+    // Name: only a confident, word-like label line (see productNameFromOcr). Plain text input counts as fully confident.
+    const nameLines = Array.isArray(ocrLines) ? ocrLines : lines.map(function (t) { return { text: t, confidence: 100 }; });
+    return { price: price, unit: unit, alternatives: alternatives, name: productNameFromOcr(nameLines).name, rawText: raw };
+  }
+  /* ---- Product names from photos: barcode first, then a confident label read, else blank (never guessed) ---- */
+  // EAN-13 / EAN-8 / UPC-A / UPC-E(expanded to 8 digits is not checked) check digit.
+  function barcodeValid(code) {
+    const c = String(code || "");
+    if (!/^(\d{8}|\d{12}|\d{13})$/.test(c)) return false;
+    const digits = c.split("").map(Number);
+    const check = digits.pop();
+    let sum = 0;
+    for (let i = digits.length - 1, w = 3; i >= 0; i--, w = w === 3 ? 1 : 3) sum += digits[i] * w;
+    return (10 - (sum % 10)) % 10 === check;
+  }
+  // Open Food Facts API v2 product -> { name, brand, quantity, image } or null. Uses only what the database says.
+  function productFromOff(json) {
+    if (!json || json.status !== 1 || !json.product) return null;
+    const p = json.product;
+    const clean = function (v) { return String(v || "").replace(/\s+/g, " ").trim(); };
+    const name = clean(p.product_name_en || p.product_name);
+    if (!name) return null;
+    const brand = clean(String(p.brands || "").split(",")[0]);
+    const quantity = clean(p.quantity).slice(0, 30);
+    const image = /^https:\/\/images\.openfoodfacts\.org\//.test(String(p.image_front_small_url || "")) ? String(p.image_front_small_url) : "";
+    let display = brand && name.toLowerCase().indexOf(brand.toLowerCase()) < 0 ? brand + " " + name : name;
+    if (quantity && display.toLowerCase().indexOf(quantity.toLowerCase()) < 0) display += " " + quantity;
+    return { name: display.slice(0, 120), productName: name, brand: brand, quantity: quantity, image: image, code: clean(json.code || p.code) };
+  }
+  const OCR_NAME_MIN_CONFIDENCE = 70;
+  const OCR_NOISE_WORDS = /^(save|saving|savings|sale|price|prices|each|ea|per|was|now|unit|upc|sku|plu|reg|regular|only|total|tax|item|code|product|of|kg|lb|lbs|ml|g|oz|l|off|deal|special|limit|rollback|club|member|points|pts|new)$/i;
+  // OCR lines -> a product name only when the read is confident and looks like words; otherwise "".
+  // lines: [{ text, confidence }] (Tesseract line confidence 0-100). Prices, units, codes and fragments are dropped.
+  function productNameFromOcr(lines, minConfidence) {
+    const min = minConfidence == null ? OCR_NAME_MIN_CONFIDENCE : minConfidence;
+    for (let i = 0; i < (lines || []).length; i++) {
+      const ln = lines[i] || {};
+      const conf = Number(ln.confidence);
+      if (!(conf >= min)) continue;
+      const text = String(ln.text || "")
+        .replace(/\$?\s?\d{1,4}\s?[.,]\s?\d{2}\s*(\/|per\s)?\s*(k[gq9]|[l1i|]bs?|100\s?g|100\s?ml|ea|each)?/ig, " ")
+        .replace(/\b\d{5,}\b/g, " ").replace(/\s+/g, " ").trim();
+      if (!text) continue;
+      const tokens = text.split(" ");
+      const words = [], kept = [];
+      let noise = 0;
+      tokens.forEach(function (tk) {
+        const w = tk.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9%]+$/g, "");
+        if (!w) { noise++; return; }
+        if (/^[A-Za-z][A-Za-z'&-]*$/.test(w) && w.length >= 3 && /[aeiouy]/i.test(w) && !/[^aeiouy\W\d]{5,}/i.test(w) && !OCR_NOISE_WORDS.test(w)) { words.push(w); kept.push(w); return; }
+        if (/^\d+(\.\d+)?\s?(%|l|ml|g|kg|lb|oz|ct|pk)$/i.test(w) || /^(&|and|of|de|la|le)$/i.test(w)) { kept.push(w); return; }
+        noise++;
+      });
+      const letters = words.join("").length;
+      if (!words.length || letters < 4) continue;
+      if (noise / tokens.length > 0.34) continue;                   // too many fragments: probably misread
+      const name = kept.join(" ").replace(/\s+/g, " ").trim();
+      if (/^(save|sale|price|was|now|reg)\b/i.test(name)) continue;
+      return { name: name.slice(0, 60), confidence: conf, line: i };
+    }
+    return { name: "", confidence: 0, line: -1 };
   }
   function guessItemName(lines) {
     let best = "";
@@ -2615,7 +2684,8 @@ html.is-locked #app { filter: blur(14px); }
     const x = p && typeof p === "object" ? p : {};
     const after = [0, 1, 5, 15].indexOf(Number(x.lockAfterMin)) >= 0 ? Number(x.lockAfterMin) : 1;
     return {
-      lookupStoreNames: x.lookupStoreNames !== false,     // on unless turned off (disclosed in the photo note and More › Privacy)
+      lookupStoreNames: x.lookupStoreNames !== false,
+      lookupProducts: x.lookupProducts !== false,          // barcode -> Open Food Facts (only the number is sent)     // on unless turned off (disclosed in the photo note and More › Privacy)
       appLock: !!x.appLock,
       lockAfterMin: after,
       hideInSwitcher: x.hideInSwitcher !== false,
@@ -2968,6 +3038,10 @@ html.is-locked #app { filter: blur(14px); }
     extractLegacyData: extractLegacyData,
     isLegacyV1: isLegacyV1,
     migrateStorage: migrateStorage,
+    barcodeValid: barcodeValid,
+    productFromOff: productFromOff,
+    productNameFromOcr: productNameFromOcr,
+    OCR_NAME_MIN_CONFIDENCE: OCR_NAME_MIN_CONFIDENCE,
     DATA_VERSION: DATA_VERSION,
     DATA_MIGRATIONS: DATA_MIGRATIONS,
     detectDataVersion: detectDataVersion,
@@ -3332,6 +3406,7 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
     }
   }
   function persistDbRaw() {
+    if (typeof scheduleWidgetUpdate === "function") setTimeout(scheduleWidgetUpdate, 0);
     SpareStore.setItem(STORAGE_KEY, JSON.stringify({
       version: 2,
       dataVersion: db.dataVersion || L.DATA_VERSION,
@@ -4583,7 +4658,11 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
     const w = it.mode === "weight";
     const pa = purchasedAtHtml(it);
     return (pa || (it.thumb ? '<div class="gt-edit-photo"><img alt="Photo of the item" src="' + it.thumb + '"></div>' : "")) +
-      '<div class="form-group"><label for="f-tname">Item</label><input class="field" id="f-tname" value="' + esc(it.name || "") + '" placeholder="e.g. Bananas" autocomplete="off"></div>' +
+      (it.productImage && navigator.onLine !== false ? '<div class="gt-off-img"><img alt="Product picture from Open Food Facts" src="' + esc(it.productImage) + '" referrerpolicy="no-referrer"></div>' : "") +
+      '<div class="form-group"><label for="f-tname">Item</label><input class="field" id="f-tname" value="' + esc(it.name || "") + '" placeholder="' + (it._needName ? "Type the item name" : "e.g. Bananas") + '" autocomplete="off"' + (it._needName ? ' aria-describedby="gt-name-hint"' : "") + '>' +
+      (it._needName ? '<p class="hint gt-name-hint" id="gt-name-hint">Spare couldn\'t read the name clearly, so it left it blank. Please type it.</p>' : "") +
+      (it.barcode ? '<p class="hint gt-barcode" id="gt-barcode">Barcode ' + esc(it.barcode) + (it.nameSource === "barcode" ? ' · <span class="gt-off-attr">Product info from <a href="https://world.openfoodfacts.org/product/' + esc(it.barcode) + '" target="_blank" rel="noopener">Open Food Facts</a> (ODbL)</span>' : "") + "</p>" : "") +
+      "</div>" +
       '<div class="form-group"><label>Sold by</label><div class="seg" id="gt-mode"><button type="button" data-gmode="qty" class="' + (w ? "" : "on") + '">Count</button><button type="button" data-gmode="weight" class="' + (w ? "on" : "") + '">Weight (loose produce)</button></div></div>' +
       '<div class="form-group"><label for="f-tprice" id="gt-price-label">' + (w ? "Price per " + esc(it.unit || "kg") : "Price each") + " (" + cur + ')</label><input class="field" id="f-tprice" inputmode="decimal" value="' + esc(it.price === "" || it.price == null ? "" : it.price) + '" placeholder="0.00"></div>' +
       '<div class="form-group" id="gt-qty-block"' + (w ? " hidden" : "") + '><label for="f-tqty">Quantity</label><div class="gt-stepper"><button type="button" data-gstep="-1" aria-label="Decrease">−</button><input class="field" id="f-tqty" inputmode="numeric" value="' + esc(it.qty == null ? 1 : it.qty) + '"><button type="button" data-gstep="1" aria-label="Increase">＋</button></div></div>' +
@@ -4620,7 +4699,9 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
     if (f.price !== "" && (isNaN(f.price) || f.price < 0)) return void toastish("Please enter a valid price or leave it blank.");
     if (f.mode === "qty" && (f.qty === "" || isNaN(f.qty) || f.qty < 1)) return void toastish("Quantity must be 1 or more.");
     if (f.mode === "weight" && f.weight !== "" && (isNaN(f.weight) || f.weight < 0)) return void toastish("Please enter a valid weight.");
-    const data = { name: f.name || "Item", price: f.price, mode: f.mode, unit: f.unit, qty: f.mode === "qty" ? Math.round(f.qty) : 1, weight: f.mode === "weight" ? f.weight : "" };
+    const prev = sheetContext.id ? (t.items.find(function (i) { return i.id === sheetContext.id; }) || {}) : {};
+    const nameSource = prev.name === f.name && prev.nameSource ? prev.nameSource : (f.name ? "manual" : "");
+    const data = { name: f.name || "Item", nameSource: nameSource, price: f.price, mode: f.mode, unit: f.unit, qty: f.mode === "qty" ? Math.round(f.qty) : 1, weight: f.mode === "weight" ? f.weight : "" };
     if (sheetContext.id) {
       t.items = t.items.map(function (i) { return i.id === sheetContext.id ? Object.assign({}, i, data, { priceSource: f.price === i.price ? i.priceSource : "manual" }) : i; });
     } else {
@@ -4846,6 +4927,95 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
     }
   }
 
+  /* ---- Barcodes: read offline (iPhone app: Apple Vision; web: bundled ZXing), then Open Food Facts if allowed ---- */
+  const OFF_CACHE_KEY = "spare-off-cache-v1";
+  let zxingLoading = null;
+  function loadZxing() {
+    if (window.ZXing) return Promise.resolve(window.ZXing);
+    if (!zxingLoading) zxingLoading = loadScript("vendor/zxing/zxing.min.js").then(function () { if (!window.ZXing) throw new Error("no zxing"); return window.ZXing; }).catch(function (e) { zxingLoading = null; throw e; });
+    return zxingLoading;
+  }
+  function rotatedCanvas(src, deg) {
+    const c = document.createElement("canvas");
+    const sw = deg % 180 === 0;
+    c.width = sw ? src.width : src.height; c.height = sw ? src.height : src.width;
+    const g = c.getContext("2d");
+    g.translate(c.width / 2, c.height / 2); g.rotate(deg * Math.PI / 180); g.drawImage(src, -src.width / 2, -src.height / 2);
+    return c;
+  }
+  function zxingDecode(Z, canvas) {
+    const w = canvas.width, h = canvas.height;
+    const px = canvas.getContext("2d").getImageData(0, 0, w, h).data;
+    const lum = new Uint8ClampedArray(w * h);
+    for (let i = 0, j = 0; i < lum.length; i++, j += 4) lum[i] = (px[j] * 306 + px[j + 1] * 601 + px[j + 2] * 117) >> 10;
+    const hints = new Map();
+    hints.set(Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.EAN_13, Z.BarcodeFormat.EAN_8, Z.BarcodeFormat.UPC_A, Z.BarcodeFormat.UPC_E]);
+    hints.set(Z.DecodeHintType.TRY_HARDER, true);
+    const reader = new Z.MultiFormatReader(); reader.setHints(hints);
+    const tryBin = function (Bin) {
+      try { return reader.decode(new Z.BinaryBitmap(new Bin(new Z.RGBLuminanceSource(lum, w, h))), hints).getText(); } catch (e) { return ""; }
+    };
+    return tryBin(Z.HybridBinarizer) || tryBin(Z.GlobalHistogramBinarizer);
+  }
+  function normalizeBarcode(code) {
+    let c = String(code || "").replace(/\D/g, "");
+    if (c.length === 12 && L.barcodeValid(c)) c = "0" + c;          // UPC-A -> its EAN-13 form (same product)
+    return L.barcodeValid(c) ? c : "";
+  }
+  async function detectBarcode(canvas) {
+    if (isNativeApp() && window.Capacitor && window.Capacitor.nativePromise) {
+      try {
+        const r = await nativeCall("detectBarcodes", { image: canvas.toDataURL("image/jpeg", 0.92) });
+        const codes = (r && r.codes) || [];
+        for (let i = 0; i < codes.length; i++) { const c = normalizeBarcode(codes[i].value); if (c) return c; }
+        if (r && r.ok) return "";
+      } catch (e) { /* older app build without the plugin: fall back to ZXing below */ }
+    }
+    try {
+      const Z = await loadZxing();
+      const angles = [0, 90, 270];
+      for (let i = 0; i < angles.length; i++) {
+        const c = normalizeBarcode(zxingDecode(Z, angles[i] ? rotatedCanvas(canvas, angles[i]) : canvas));
+        if (c) return c;
+      }
+    } catch (e) { console.warn("barcode reader unavailable", e); }
+    return "";
+  }
+  function offCacheGet(code) { try { return JSON.parse(SpareStore.getItem(OFF_CACHE_KEY) || "{}")[code] || null; } catch (e) { return null; } }
+  function offCachePut(code, v) {
+    try {
+      const c = JSON.parse(SpareStore.getItem(OFF_CACHE_KEY) || "{}");
+      c[code] = Object.assign({ at: Date.now() }, v);
+      const keys = Object.keys(c);
+      if (keys.length > 300) keys.sort(function (a, b) { return (c[a].at || 0) - (c[b].at || 0); }).slice(0, keys.length - 300).forEach(function (k) { delete c[k]; });
+      SpareStore.setItem(OFF_CACHE_KEY, JSON.stringify(c));
+    } catch (e) {}
+  }
+  function lookupProductsOn() { return !(db.privacy && db.privacy.lookupProducts === false); }
+  // -> { product } | { notFound } | { offline } | { off } | { error }. Only the barcode number is sent.
+  async function lookupProduct(code) {
+    const cached = offCacheGet(code);
+    if (cached && cached.product) return { product: cached.product, cached: true };
+    if (cached && cached.notFound && Date.now() - (cached.at || 0) < 7 * 864e5) return { notFound: true, cached: true };
+    if (!lookupProductsOn()) return { off: true };
+    if (navigator.onLine === false) return { offline: true };
+    const tries = code.length === 13 && code[0] === "0" ? [code, code.slice(1)] : [code];
+    for (let i = 0; i < tries.length; i++) {
+      try {
+        const ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
+        const timer = setTimeout(function () { if (ctl) ctl.abort(); }, 8000);
+        const res = await fetch("https://world.openfoodfacts.org/api/v2/product/" + tries[i] + ".json?fields=code,product_name,product_name_en,brands,quantity,image_front_small_url", { signal: ctl ? ctl.signal : undefined, headers: { Accept: "application/json" } });
+        clearTimeout(timer);
+        if (res.status === 404) continue;
+        if (!res.ok) return { error: true };
+        const prod = L.productFromOff(await res.json());
+        if (prod) { offCachePut(code, { product: prod }); return { product: prod }; }
+      } catch (e) { return { error: true }; }
+    }
+    offCachePut(code, { notFound: true });
+    return { notFound: true };
+  }
+
   async function handleGroceryPhoto(file) {
     const t = currentTrip();
     if (!t || !file) return;
@@ -4856,9 +5026,12 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
     const msg = document.getElementById("ocr-msg");
     const thumbP = makeThumb(file);
     let tag = { price: null, unit: null, name: "", alternatives: 0 };
-    let ocrNote = "";
+    let ocrNote = "", barcode = "", product = null, lookupNote = "";
     try {
       const canvas = await scaledCanvas(file, 1600);
+      if (msg) msg.textContent = "Looking for a barcode…";
+      barcode = await detectBarcode(canvas);
+      const lookupP = barcode ? lookupProduct(barcode) : Promise.resolve(null);
       const Tesseract = await loadTesseract();
       const result = await Tesseract.recognize(canvas, "eng", tessRecognizeOptions({
         logger: function (m) {
@@ -4867,38 +5040,51 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
           else if (m.status) msg.textContent = "Preparing reader…";
         }
       }));
-      tag = L.parseShelfTag((result && result.data && result.data.text) || "");
+      const data = (result && result.data) || {};
+      const lines = (data.lines || []).map(function (l) { return { text: String(l.text || "").trim(), confidence: Number(l.confidence) || 0 }; });
+      tag = L.parseShelfTag(data.text || "", lines);
+      const lr = await lookupP;
+      if (lr && lr.product) product = lr.product;
+      else if (lr && lr.offline) lookupNote = "Barcode " + barcode + " read; you're offline, so the product name wasn't looked up.";
+      else if (lr && lr.notFound) lookupNote = "Barcode " + barcode + " isn't in Open Food Facts yet.";
+      else if (lr && lr.error) lookupNote = "Barcode " + barcode + " read, but the product lookup failed.";
     } catch (err) {
       console.error(err);
       ocrNote = (err && err.message) || "Could not read the photo.";
     }
     if (token !== photoToken || sheetMode !== "ocr-g") return;   // cancelled
     const thumb = await thumbP;
+    const name = product ? product.name : (tag.name || "");
     const item = {
-      id: uid(), name: tag.name || "", price: tag.price == null ? "" : tag.price,
+      id: uid(), name: name, price: tag.price == null ? "" : tag.price,
       mode: tag.unit ? "weight" : "qty", qty: 1, weight: "", unit: tag.unit || "kg",
-      thumb: thumb, priceSource: tag.price == null ? "manual" : "photo"
+      thumb: thumb, priceSource: tag.price == null ? "manual" : "photo",
+      barcode: barcode, nameSource: product ? "barcode" : (tag.name ? "label" : ""), productImage: product && product.image ? product.image : ""
     };
     const live = currentTrip();
     if (!live) return void closeSheet();
     if (!pendingLoc && locationEnabled() && !locRequestedForPhoto) requestPhotoLocation();
     locRequestedForPhoto = false;
-    const lr = await takePendingLocation();
-    if (lr.loc) item.loc = lr.loc;
+    const lr2 = await takePendingLocation();
+    if (lr2.loc) item.loc = lr2.loc;
     const live2 = currentTrip();
     if (!live2) return void closeSheet();
     live2.items.push(item);
     persist();
     closeSheet();
     render();
-    if (lr.loc) resolvePendingLocations();
-    const locNote = lr.failed ? " · Location not saved" : "";
-    if (tag.price != null && !tag.unit) {
-      showToast("Added " + money(tag.price) + (tag.alternatives ? " · check the price" : "") + locNote + " — tap to edit");
-    } else if (tag.price != null && tag.unit) {
-      openTripItemSheet(item, "Found " + money(tag.price) + " per " + tag.unit + ". Enter the weight to add it to the total.");
+    if (lr2.loc) resolvePendingLocations();
+    const locNote = lr2.failed ? " · Location not saved" : "";
+    const notes = [];
+    if (lookupNote) notes.push(lookupNote);
+    if (!name) notes.push("Type the item name; Spare couldn't read it clearly.");
+    if (tag.price != null && tag.unit) notes.push("Found " + money(tag.price) + " per " + tag.unit + ". Enter the weight to add it to the total.");
+    else if (tag.price == null) notes.push(ocrNote ? ocrNote + " Add the price yourself." : "No price found on the photo. Enter the price to add it to the total.");
+    if (name && tag.price != null && !tag.unit && !lookupNote) {
+      showToast("Added " + (name ? name + " · " : "") + money(tag.price) + (tag.alternatives ? " · check the price" : "") + locNote + " — tap to edit");
     } else {
-      openTripItemSheet(item, ocrNote ? ocrNote + " Add the price yourself." : "No price found on the photo. Enter the price to add it to the total.");
+      openTripItemSheet(Object.assign({}, item, { _needName: !name }), notes.join(" "));
+      if (!name) setTimeout(function () { const f = document.getElementById("f-tname"); if (f) f.focus(); }, 60);
     }
   }
 
@@ -6684,10 +6870,14 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
       switchRow("saveloc", "Save photo location", "Saves where a grocery photo was taken with the item, on this device, so you can show where it was bought for a return.", locationEnabled()) +
       switchRow("lookup", "Look up store names online", "Sends the photo's coordinates to OpenStreetMap Nominatim (nominatim.openstreetmap.org) only to get the store name and address. Off: Spare keeps just the coordinates.", p.lookupStoreNames) +
       "</div>";
+    h += '<h2 class="group-title">Grocery barcodes</h2><div class="group">' +
+      switchRow("products", "Look up barcodes online", "Sends only the barcode number to Open Food Facts (world.openfoodfacts.org) to get the product name, brand and size. Off: Spare still reads the barcode, and you type the name.", p.lookupProducts) +
+      "</div>";
     h += '<h2 class="group-title">Backups</h2><div class="group">' +
       switchRow("encrypt", "Encrypt backups", "Asks for a password when you back up. A forgotten password can't be recovered.", p.encryptBackups) + "</div>";
     h += '<h2 class="group-title">What leaves your device</h2><div class="card"><ul class="priv-list">' +
       "<li><b>OpenStreetMap Nominatim</b>: photo coordinates, only with both location switches on.</li>" +
+      "<li><b>Open Food Facts</b> (world.openfoodfacts.org): the barcode number from a grocery photo, only with “Look up barcodes online” on. The product picture in the item editor loads from images.openfoodfacts.org. Product data is © Open Food Facts contributors, ODbL.</li>" +
       (native ? "<li><b>GitHub Pages</b> (paoitis.github.io): only when you tap “Check for updates”, to read the latest version number.</li>"
               : "<li><b>GitHub Pages</b> (paoitis.github.io): hosts this website; your browser loads the app files and checks for a newer version from there.</li>") +
       "<li><b>jsDelivr</b> (cdn.jsdelivr.net): only if the built-in receipt reader files fail to load, a copy of the reader is downloaded. Your photos are never uploaded; reading happens on the device.</li>" +
@@ -6713,6 +6903,7 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
     const p = db.privacy;
     if (id === "saveloc") { state.savePhotoLocation = !locationEnabled(); persist(); }
     else if (id === "lookup") { p.lookupStoreNames = !p.lookupStoreNames; persistDb(); if (p.lookupStoreNames) resolvePendingLocations(); }
+    else if (id === "products") { p.lookupProducts = !p.lookupProducts; persistDb(); }
     else if (id === "encrypt") { p.encryptBackups = !p.encryptBackups; persistDb(); }
     else if (id === "switcher") { p.hideInSwitcher = !(p.hideInSwitcher || p.appLock); if (p.appLock && !p.hideInSwitcher) p.hideInSwitcher = true; persistDb(); applyPrivacyScreen(); }
     else if (id.indexOf("after-") === 0) { p.lockAfterMin = Number(id.slice(6)); persistDb(); }
@@ -7495,6 +7686,12 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
     openPrivacy: function () { openPrivacy(); },
     showLockScreen: function () { showLockScreen(); },
     isLocked: function () { return appLocked; },
+    handleDeepLink: handleDeepLink,
+    closeSheet: function () { closeSheet(); },
+    openTripItemById: function (id) { const t = currentTrip(); const it = t && t.items.find(function (i) { return i.id === id; }); if (it) openTripItemSheet(it); return !!it; },
+    setPrivacyFlag: function (k, v) { db.privacy = L.sanitizePrivacy(db.privacy); db.privacy[k] = v; persistDb(); },
+    parseDeepLink: parseDeepLink,
+    widgetPayload: function () { return widgetPayload(); },
     render: render,
     persist: persist,
     loadSampleSilent: function () {
@@ -7602,6 +7799,109 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
     if (bi) bi.addEventListener("change", function () { restoreBackupFile(bi.files && bi.files[0]); });
   })();
 
+
+  /* ---- iOS widgets: display-ready summary written to the shared App Group (iPhone app only) ---- */
+  function latestGroceryTrip() {
+    const trips = (state.groceryTrips || []).slice();
+    if (!trips.length) return null;
+    trips.sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
+    return trips[0];
+  }
+  function widgetPayload() {
+    const summary = incomeThisMonth();
+    const income = summary.combined;
+    const ymW = selectedYearMonth();
+    const spending = totalMonthlySubs() + totalExpensesThisMonth() + L.fixedMonthTotal(state.fixedExpenses, ymW.year, ymW.month);
+    const over = spending > income && income > 0 || (spending > 0 && income === 0);
+    const hidden = !!state.hideAmounts || !!appLockOnForWidget();
+    const m = function (n) { return L.formatMoney(n, hidden, state.locale, state.currency); };
+    const short = new Intl.DateTimeFormat(state.locale || undefined, { month: "short", day: "numeric" });
+    const bills = L.upcomingFixedDue(state.fixedExpenses, new Date(), 2).map(function (b) {
+      let due = ""; try { due = short.format(L.parseISODate(b.date)); } catch (e) { due = String(b.date); }
+      return { name: String(b.name || "Bill").slice(0, 40), due: due, amount: m(b.amount) };
+    });
+    const t = latestGroceryTrip();
+    let grocery = null;
+    if (t) {
+      const tot = L.groceryTripTotals(t);
+      grocery = {
+        listId: t.id, title: String(t.store || "Grocery list").slice(0, 40), date: tripDateLabel(t), count: tot.count,
+        total: m(tot.total), unpriced: tot.unpriced,
+        items: (t.items || []).slice(-3).reverse().map(function (it) { return { name: String(it.name || "Item").slice(0, 40), price: it.price === "" || it.price == null ? "" : m(L.groceryLineTotal(it)) }; })
+      };
+    }
+    return {
+      v: 1, updated: new Date().toISOString(), hidden: hidden,
+      title: over ? "Over budget" : "Left this month",
+      left: m(over ? spending - income : income - spending), over: over,
+      spentPct: income > 0 ? Math.max(0, Math.min(999, Math.round(spending / income * 100))) : (spending > 0 ? 100 : 0),
+      spent: m(spending), income: m(income), bills: bills, grocery: grocery
+    };
+  }
+  // With app lock on, amounts never show on the Home/Lock Screen widgets.
+  function appLockOnForWidget() { return !!(db && db.privacy && db.privacy.appLock); }
+  let widgetTimer = null;
+  function scheduleWidgetUpdate() {
+    if (!(isNativeApp() && window.Capacitor && window.Capacitor.nativePromise)) return;
+    clearTimeout(widgetTimer);
+    widgetTimer = setTimeout(function () {
+      try { nativeCall("writeWidgetData", { json: JSON.stringify(widgetPayload()) }).catch(function () {}); } catch (e) {}
+    }, 700);
+  }
+
+  /* ---- spare:// deep links (widgets): spare://grocery/add?list=ID, spare://grocery/photo?list=ID, spare://grocery, spare://home ---- */
+  let pendingDeepLink = null, deepLinkTimer = null;
+  function parseDeepLink(url) {
+    const m = /^spare:\/\/([a-z]+)\/?([a-z]*)\/?(?:\?(.*))?$/i.exec(String(url || "").trim());
+    if (!m) return null;
+    const q = {};
+    String(m[3] || "").split("&").forEach(function (kv) { if (!kv) return; const i = kv.indexOf("="); try { q[decodeURIComponent(i < 0 ? kv : kv.slice(0, i))] = i < 0 ? "" : decodeURIComponent(kv.slice(i + 1)); } catch (e) {} });
+    return { host: m[1].toLowerCase(), action: (m[2] || "").toLowerCase(), list: q.list || "" };
+  }
+  function handleDeepLink(url) {
+    const d = parseDeepLink(url);
+    if (!d) return false;
+    pendingDeepLink = d;
+    runPendingDeepLink();
+    return true;
+  }
+  function runPendingDeepLink() {
+    if (!pendingDeepLink) return;
+    const gate = document.getElementById("profile-gate");
+    if (appLocked || (gate && gate.classList.contains("show"))) {                       // wait for Face ID / profile unlock first
+      clearTimeout(deepLinkTimer); deepLinkTimer = setTimeout(runPendingDeepLink, 400); return;
+    }
+    const d = pendingDeepLink; pendingDeepLink = null;
+    try { closeSheet(); } catch (e) {}
+    if (d.host === "home") { state.tab = "home"; render(); return; }
+    if (d.host !== "grocery") return;
+    state.tab = "groceries";
+    let t = (state.groceryTrips || []).find(function (x) { return x.id === d.list; }) || latestGroceryTrip();
+    if (!t && (d.action === "add" || d.action === "photo")) {
+      t = L.defaultGroceryTrip(todayISO(), uid());
+      state.groceryTrips = (state.groceryTrips || []).concat([t]);
+      persist();
+    }
+    if (t) { groceryTripId = t.id; groceryView = "list"; } else { groceryView = "lists"; }
+    render();
+    if (d.action === "add" && t) openTripItemSheet(null);
+    else if (d.action === "photo" && t) {
+      // iOS only opens the camera from a tap, so ask for one tap here.
+      sheetMode = "dl-photo"; sheetContext = {};
+      openSheet("Add a photo", '<p class="hint" style="margin-top:0">Take a photo of the price tag or barcode. Spare reads it on this device.</p><button type="button" class="shop-btn" id="dl-photo-take" style="display:block;width:100%;text-align:center;margin-top:8px">📷 Take photo</button>', { hideRight: true, left: "Cancel" });
+    }
+  }
+  document.addEventListener("click", function (e) {
+    if (e.target.closest("#dl-photo-take")) { closeSheet(); startPhotoFlow("gphoto-input"); }
+  });
+  function setupDeepLinks() {
+    const App = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
+    if (!App) return;
+    try { App.addListener("appUrlOpen", function (ev) { handleDeepLink(ev && ev.url); }); } catch (e) {}
+    try { App.getLaunchUrl().then(function (r) { if (r && r.url) handleDeepLink(r.url); }).catch(function () {}); } catch (e) {}
+    try { App.addListener("appStateChange", function (st) { if (st && st.isActive === false) scheduleWidgetUpdate(); }); } catch (e) {}
+  }
+
   function start() {
     load();
     tickClock();
@@ -7609,9 +7909,11 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
     render();
     if (!sessionUnlocked) showProfileGate("picker");
     appLockBoot();
+    setupDeepLinks();
+    scheduleWidgetUpdate();
   }
   // The app reads its protected native storage first (async); the website starts right away.
-  if (isNativeApp() && window.Capacitor && window.Capacitor.nativePromise) SpareStore.init([STORAGE_KEY, GEO_CACHE_KEY]).then(start, start);
+  if (isNativeApp() && window.Capacitor && window.Capacitor.nativePromise) SpareStore.init([STORAGE_KEY, GEO_CACHE_KEY, OFF_CACHE_KEY]).then(start, start);
   else start();
 })();
 </script>
