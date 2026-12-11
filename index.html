@@ -2927,6 +2927,9 @@ html { background: var(--bg); }
 
 <script src="taxes.js"></script>
 <script id="app-js">
+/* True inside the Spare iPhone app (Capacitor); the native bridge is injected before any page script runs. */
+function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform()); }
+
 (function () {
   const L = window.BudgetLogic;
   const STORAGE_KEY = "spare-budget-app-v1";
@@ -4409,6 +4412,20 @@ html { background: var(--bg); }
   function locationEnabled() { return state.savePhotoLocation !== false; }
   function requestPhotoLocation() {
     // Called synchronously from the photo button tap so iOS counts it as a user action. Never blocks adding the item.
+    const capNative = isNativeApp() && window.Capacitor && window.Capacitor.nativePromise;
+    if (locationEnabled() && capNative) {
+      // iPhone app: use the native location plugin (one clear iOS prompt, no extra "localhost" web prompt).
+      pendingLoc = { promise: new Promise(function (resolve) {
+        let done = false;
+        const finish = function (v) { if (!done) { done = true; resolve(v); } };
+        window.Capacitor.nativePromise("Geolocation", "getCurrentPosition", { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }).then(function (pos) {
+          const c = pos && pos.coords;
+          finish(c && isFinite(c.latitude) && isFinite(c.longitude) ? { lat: c.latitude, lon: c.longitude, accuracy: c.accuracy, at: pos.timestamp || Date.now() } : { failed: true });
+        }, function () { finish({ failed: true }); });
+        setTimeout(function () { finish({ failed: true }); }, 15000);
+      }) };
+      return;
+    }
     if (!locationEnabled() || !navigator.geolocation) { pendingLoc = null; return; }
     pendingLoc = { promise: new Promise(function (resolve) {
       let done = false;
@@ -6041,6 +6058,9 @@ html { background: var(--bg); }
         opts.corePath = p.corePath;
         opts.langPath = p.langPath;
         if (window.__tessGzip === false) opts.gzip = false;
+        // Inside the iPhone app the page is served from capacitor://localhost; load the worker file directly
+        // (a blob: worker can't importScripts from the app's custom scheme).
+        if (isNativeApp()) opts.workerBlobURL = false;
       }
     }
     return opts;
@@ -6361,6 +6381,16 @@ html { background: var(--bg); }
   }
 
   /* ---- Backup / restore (whole household) ---- */
+  // iPhone app: save/share files (backup, CSV) through the native share sheet (Save to Files, AirDrop, Mail...).
+  if (!window.SpareNative && isNativeApp() && window.Capacitor && window.Capacitor.nativePromise) {
+    window.SpareNative = {
+      saveFile: function (filename, data, mime) {
+        window.Capacitor.nativePromise("SpareNative", "shareFile", { filename: filename, data: data, mime: mime || "" }).catch(function () {
+          showToast("Couldn't open the share sheet.");
+        });
+      }
+    };
+  }
   function backupAll() {
     writeStateToCurrentProfile();
     const payload = {
@@ -6443,6 +6473,7 @@ html { background: var(--bg); }
       return;
     }
     if (typeof Notification === "undefined" || !("serviceWorker" in navigator)) {
+      if (isNativeApp()) { await confirmDialog("Not in the iPhone app yet", "Sale reminders aren't available in the iPhone app build yet. They work in the Spare website added to your Home Screen.", "OK", false); return; }
       await confirmDialog("Not available", (window.SparePWA && window.SparePWA.isIOS && !window.SparePWA.standalone)
         ? "On iPhone, notifications only work after you add Spare to the Home Screen (Share › Add to Home Screen) and open it from there. Needs iOS 16.4 or later."
         : "This browser does not support notifications.", "OK", false);
@@ -6590,7 +6621,7 @@ html { background: var(--bg); }
       Promise.resolve(window.SparePWA && window.SparePWA.checkForUpdate ? window.SparePWA.checkForUpdate(true) : null).then(function (r) {
         const el = document.getElementById("update-status");
         if (!el || !r) return;
-        el.textContent = r.offline ? "Couldn't check (offline)" : r.updateAvailable ? "Update available — tap Reload below" : "You're up to date";
+        el.textContent = r.offline ? "Couldn't check (offline)" : r.native ? (r.updateAvailable ? "Spare " + r.latest + " is out — install the new app build" : "iPhone app · you're up to date") : r.updateAvailable ? "Update available — tap Reload below" : "You're up to date";
       });
       return;
     }

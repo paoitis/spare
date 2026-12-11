@@ -1,0 +1,57 @@
+name: iOS unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "ios-app/**"
+      - ".github/workflows/ios-build.yml"
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: ios-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Xcode version
+        run: xcodebuild -version && xcrun --sdk iphoneos --show-sdk-version
+      - name: Install Capacitor
+        run: npm ci
+      - name: Bundle the Spare web app into the iOS project
+        run: |
+          WEB_SRC="$GITHUB_WORKSPACE" npm run copy-web
+          npx cap sync ios
+          ls -la ios/App/App/public
+      - name: Build (unsigned)
+        run: |
+          xcodebuild \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            MARKETING_VERSION=1.0 CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            build
+      - name: Package Payload/Spare.app as .ipa
+        run: |
+          APP="build/Build/Products/Release-iphoneos/App.app"
+          test -d "$APP"
+          rm -rf Payload && mkdir Payload
+          cp -R "$APP" Payload/Spare.app
+          /usr/libexec/PlistBuddy -c "Print" Payload/Spare.app/Info.plist
+          zip -qry Spare-ios-unsigned.ipa Payload
+          ls -la Spare-ios-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Spare-ios-unsigned
+          path: ios-app/Spare-ios-unsigned.ipa
+          if-no-files-found: error

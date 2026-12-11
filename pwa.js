@@ -7,10 +7,13 @@
   var standalone = (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true;
   document.documentElement.classList.add(standalone ? "standalone" : "browser");
   if (isIOS) document.documentElement.classList.add("ios");
+  // Native iPhone app (Capacitor): files are bundled inside the app, so no service worker and no auto-reload.
+  var isNative = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform());
+  if (isNative) document.documentElement.classList.add("native", "standalone");
 
   // Service worker (needs https or localhost)
   var swReg = null;
-  if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
+  if (!isNative && "serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
     window.addEventListener("load", function () {
       navigator.serviceWorker.register("sw.js").then(function (reg) {
         swReg = reg;
@@ -59,7 +62,17 @@
       setTimeout(go, 1500);
     } catch (e) { go(); }
   }
+  var LIVE_VERSION_URL = "https://paoitis.github.io/spare/version.json";
   function checkForUpdate(manual) {
+    if (isNative) {
+      // The app can't replace its own files; tell the user when the website has a newer build to install.
+      if (!manual) return Promise.resolve({ current: SPARE_VERSION, latest: SPARE_VERSION, updateAvailable: false, native: true });
+      return fetch(LIVE_VERSION_URL + "?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+        var latest = (j && j.version) || SPARE_VERSION;
+        var n = function (v) { return parseInt(String(v).replace(/\D/g, ""), 10) || 0; };
+        return { current: SPARE_VERSION, latest: latest, updateAvailable: n(latest) > n(SPARE_VERSION), native: true };
+      }).catch(function () { return { current: SPARE_VERSION, latest: SPARE_VERSION, updateAvailable: false, offline: true, native: true }; });
+    }
     return fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
       var latest = j && j.version;
       var result = { current: SPARE_VERSION, latest: latest || SPARE_VERSION, updateAvailable: !!latest && latest !== SPARE_VERSION };
@@ -76,7 +89,7 @@
   window.addEventListener("pageshow", function (e) { if (e.persisted) checkForUpdate(false); });
   window.addEventListener("load", function () { setTimeout(function () { checkForUpdate(false); }, 1500); });
   setInterval(function () { if (document.visibilityState === "visible") checkForUpdate(false); }, 10 * 60 * 1000);
-  if ("serviceWorker" in navigator) {
+  if (!isNative && "serviceWorker" in navigator) {
     var hadController = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.addEventListener("controllerchange", function () {
       // A new service worker took over: refresh once so the page matches it (not on the very first install).
@@ -88,6 +101,7 @@
   window.SparePWA = {
     version: SPARE_VERSION,
     isIOS: isIOS,
+    isNative: isNative,
     standalone: standalone,
     toast: showToastMsg,
     checkForUpdate: checkForUpdate,
