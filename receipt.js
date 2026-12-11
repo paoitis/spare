@@ -744,6 +744,43 @@
     return c;
   }
   // img: HTMLImageElement / ImageBitmap / canvas. -> { gray (flattened, for OCR), plain, binary(), cropped, rect, width, height, raw }
+  // Residual tilt of the text lines (a cut-off receipt gives a poor outline, so the corners alone can't straighten it).
+  // Tries angles from -12 to 12 degrees and keeps the one where the dark pixels line up in the sharpest rows.
+  function textSkew(gray, w, h) {
+    const k = Math.min(1, 500 / w), sw = Math.max(1, Math.round(w * k)), sh = Math.max(1, Math.round(h * k));
+    const xs = [], ys = [];
+    let sum = 0, n = 0;
+    const x0 = Math.round(sw * 0.15), x1 = Math.round(sw * 0.85);
+    const val = (x, y) => gray[Math.min(h - 1, Math.round(y / k)) * w + Math.min(w - 1, Math.round(x / k))];
+    for (let y = 0; y < sh; y += 1) for (let x = x0; x < x1; x += 1) { sum += val(x, y); n++; }
+    const thr = (sum / n) * 0.72;
+    for (let y = 0; y < sh; y += 1) for (let x = x0; x < x1; x += 1) if (val(x, y) < thr) { xs.push(x); ys.push(y); }
+    if (xs.length < 400) return 0;
+    function score(deg) {
+      const t = deg * Math.PI / 180, c = Math.cos(t), sn = Math.sin(t), bins = new Float32Array(sh + sw + 4), off = sw + 2;
+      for (let i = 0; i < xs.length; i++) bins[Math.round(ys[i] * c - xs[i] * sn) + off]++;
+      let q = 0; for (let i = 0; i < bins.length; i++) q += bins[i] * bins[i];
+      return q;
+    }
+    const base = score(0);
+    let best = 0, bestQ = base;
+    for (let d = -12; d <= 12; d += 1) { const q = score(d); if (q > bestQ) { bestQ = q; best = d; } }
+    for (let d = best - 0.9; d <= best + 0.9; d += 0.3) { const q = score(d); if (q > bestQ) { bestQ = q; best = d; } }
+    return bestQ > base * 1.12 && Math.abs(best) >= 0.7 ? best : 0;
+  }
+  function rotateGray(gray, w, h, deg) {
+    const t = deg * Math.PI / 180, c = Math.cos(t), sn = Math.sin(t);
+    const nw = Math.ceil(Math.abs(w * c) + Math.abs(h * sn)), nh = Math.ceil(Math.abs(h * c) + Math.abs(w * sn));
+    const out = new Uint8ClampedArray(nw * nh), cx = w / 2, cy = h / 2, ncx = nw / 2, ncy = nh / 2;
+    let fill = 235;
+    for (let y = 0; y < nh; y++) for (let x = 0; x < nw; x++) {
+      const dx = x - ncx, dy = y - ncy, sx = dx * c - dy * sn + cx, sy = dx * sn + dy * c + cy;
+      if (sx < 0 || sy < 0 || sx > w - 1 || sy > h - 1) { out[y * nw + x] = fill; continue; }
+      const ix = sx | 0, iy = sy | 0, fx = sx - ix, fy = sy - iy, i = iy * w + ix, ix1 = ix + 1 < w ? 1 : 0, iy1 = iy + 1 < h ? w : 0;
+      out[y * nw + x] = (gray[i] * (1 - fx) + gray[i + ix1] * fx) * (1 - fy) + (gray[i + iy1] * (1 - fx) + gray[i + iy1 + ix1] * fx) * fy;
+    }
+    return { gray: out, w: nw, h: nh };
+  }
   function prepare(img, opts) {
     opts = opts || {};
     const full = toCanvas(img, opts.maxPixels || 13e6);
@@ -761,6 +798,10 @@
       c.getContext("2d").drawImage(full, 0, 0, c.width, c.height);
       plain = grayOf(c); w = c.width; h = c.height;
     }
+    try {
+      const sk = textSkew(plain, w, h);
+      if (sk) { const r = rotateGray(plain, w, h, sk); plain = r.gray; w = r.w; h = r.h; }
+    } catch (e) { /* keep the unrotated image */ }
     const gray = enhance(plain, w, h, false);
     return { gray: gray, plain: canvasFromGray(plain, w, h), binary: function () { return enhance(plain, w, h, true); }, cropped: !!rect, rect: rect, width: w, height: h, raw: gray };
   }

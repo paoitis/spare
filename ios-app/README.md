@@ -21,7 +21,7 @@ Local (Mac) build: `npm ci && npm run sync && npx cap open ios`.
 - App lock: `LAContext.deviceOwnerAuthentication` (Face ID / Touch ID with passcode fallback), app-switcher blur.
 - Universal (iPhone + iPad), all iPad orientations, iPhone portrait + landscape (wide layout from 600 px).
 
-## 1.6 (web v18): receipt scanning
+## 1.7 (web v19): receipt scanning
 - **Scan receipt** in the app offers *Scan with camera* (Apple's document camera, `VNDocumentCameraViewController`: finds the page, flattens it)
   or *Choose a photo* (`VNDetectDocumentSegmentationRequest` + `CIPerspectiveCorrection`). Both are read by `VNRecognizeTextRequest`
   (`.accurate`, language correction on, en-CA / fr-CA when this iOS version lists them, else en-US / fr-FR) in `SpareNative.scanReceipt` /
