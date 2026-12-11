@@ -64,7 +64,8 @@ public class SpareNativePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "writeWidgetData", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "detectBarcodes", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "recognizeReceipt", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "scanReceipt", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "scanReceipt", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setAppearance", returnType: CAPPluginReturnPromise)
     ]
     private let ioQueue = DispatchQueue(label: "spare.storage")
 
@@ -115,6 +116,18 @@ public class SpareNativePlugin: CAPPlugin, CAPBridgedPlugin {
             call.resolve(["ok": true, "group": true])
         } catch {
             call.resolve(["ok": false, "group": true, "error": error.localizedDescription])
+        }
+    }
+
+    // Appearance: Settings > Appearance > Light / Dark / Automatic. Overrides the window's interface style so the
+    // status bar text, keyboard and system controls match the chosen look. "auto" follows the device again.
+    @objc func setAppearance(_ call: CAPPluginCall) {
+        let mode = call.getString("mode") ?? "auto"
+        DispatchQueue.main.async {
+            let style: UIUserInterfaceStyle = mode == "dark" ? .dark : mode == "light" ? .light : .unspecified
+            let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap { $0.windows }
+            windows.forEach { $0.overrideUserInterfaceStyle = style }
+            call.resolve(["ok": true, "mode": mode])
         }
     }
 
