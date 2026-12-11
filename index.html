@@ -49,6 +49,7 @@
       if (tm === "light" || tm === "dark") document.documentElement.setAttribute("data-theme", tm);
       var ts = parseFloat(localStorage.getItem("spare-text-scale"));
       if (ts >= 0.7 && ts <= 2) document.documentElement.style.setProperty("--ts", String(ts));
+      if (ts >= 1.2) document.documentElement.setAttribute("data-ts-big", "");
       if (localStorage.getItem("spare-reduce-motion") === "1") document.documentElement.setAttribute("data-reduce-motion", "on");
     } catch (e3) {}
   })();
@@ -263,6 +264,10 @@ img { max-width: 100%; }
 /* Consistent vertical gap between stacked cards and grouped lists. */
 #content > .card + .card, #content > .card + .group, #content > .group + .card, #content > .group + .group,
 #content > .card + section.card, #content > section + .card, #content > .card + h2.group-title, #content > .card + .action-stack { margin-top: 16px; }
+/* Spending wraps its content in .spend-page: keep the same gaps between its stacked cards. */
+.spend-page > .card + .card, .spend-page > .card + .group, .spend-page > .group + .card, .spend-page > .card + .exp-actions, .spend-page > .exp-actions + .card { margin-top: 16px; }
+.spend-page > .card + .exp-actions { margin-top: 12px; }
+.spend-page > .exp-actions + .card { margin-top: 0; }
 details.card > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; -webkit-tap-highlight-color: transparent; border-radius: 12px; }
 details.card > summary::-webkit-details-marker { display: none; }
 details.card > summary .card-title { margin: 0; flex: none; }
@@ -1173,6 +1178,74 @@ html { background: var(--bg); }
 .pg-close { align-self: flex-end; height: 34px; padding: 0 16px; border-radius: 17px; background: var(--glass-strong); border: 1px solid var(--glass-border); color: var(--blue); font-weight: 600; font-size: calc(15px * var(--ts, 1)); }
 .lock-badge { background: rgba(255,159,10,.22); color: #FF9F0A; }
 .pin-pad button { background: var(--glass); border: 1px solid var(--glass-border); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+
+
+/* ===== Spending polish: one view bar, one period toolbar, compact actions, grouped expenses ===== */
+.spend-page { display: block; }
+.spend-view-seg { margin: 2px 0 10px; }
+.spend-view-seg button { height: 34px; font-size: calc(14px * var(--ts, 1)); }
+.period-bar { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; min-width: 0; }
+.period-bar .period-nav { flex: 0 1 auto; min-width: 0; margin: 0 auto 0 0; gap: 0; justify-content: flex-start; }
+.period-bar .period-nav button { width: 44px; height: 36px; border-radius: 10px; background: transparent; border: 0; color: var(--blue); }
+.period-bar .period-nav button:active { background: var(--fill-subtle); }
+.period-bar .period-nav .plabel { flex: 0 1 auto; min-width: 0; padding: 0 4px; font-size: calc(16px * var(--ts, 1)); font-weight: 650; letter-spacing: -0.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.period-bar .pl-short { display: none; }
+.period-bar .period-seg { flex: 0 0 auto; margin: 0; padding: 2px; border-radius: 10px; }
+.period-bar .period-seg button { flex: 0 0 auto; height: 30px; min-width: 58px; padding: 0 12px; border-radius: 8px; }
+/* These controls never wrap onto a second line (the global large-text rule lets .seg wrap). */
+.spend-view-seg, .period-bar .period-seg, .mini-seg { flex-wrap: nowrap; }
+.spend-view-seg button, .period-bar .period-seg button, .mini-seg button { white-space: nowrap; }
+@media (max-width: 374px) {
+  .period-bar .pl-long { display: none; } .period-bar .pl-short { display: inline; } .period-bar { gap: 6px; }
+  .period-bar .period-seg button { min-width: 50px; padding: 0 8px; }
+  .period-bar .period-nav button { width: 38px; }
+  .period-bar .period-nav .plabel { padding: 0 2px; }
+}
+@media (max-width: 374px) {
+  html[data-ts-big] .period-bar .period-nav button { width: 32px; }
+  html[data-ts-big] .period-bar .period-seg button { padding: 0 6px; font-size: calc(12px * var(--ts, 1)); }
+  html[data-ts-big] .period-bar .period-nav .plabel { font-size: calc(14px * var(--ts, 1)); }
+}
+@media (max-width: 430px) { html[data-ts-big] .period-bar .pl-long { display: none; } html[data-ts-big] .period-bar .pl-short { display: inline; } }
+@media (min-width: 375px) and (max-width: 430px) {
+  html[data-ts-big] .period-bar .period-nav button { width: 36px; }
+  html[data-ts-big] .period-bar .period-seg button { padding: 0 8px; min-width: 0; }
+  html[data-ts-big] .period-bar { gap: 6px; }
+}
+.spend-page .exp-total { padding: 16px 18px 15px; margin-bottom: 12px; }
+.spend-page .exp-total .k { font-size: calc(12px * var(--ts, 1)); font-weight: 650; letter-spacing: .6px; }
+.spend-page .exp-total .v { font-size: calc(36px * var(--ts, 1)); font-weight: 750; letter-spacing: -1px; margin: 3px 0 2px; font-variant-numeric: tabular-nums; }
+.spend-page .cat-row { padding: 9px 0; gap: 6px 12px; }
+.spend-page .cat-row .a { font-variant-numeric: tabular-nums; font-weight: 650; }
+.spend-page .cat-row .bar { height: 5px; border-radius: 3px; margin-top: 1px; }
+.spend-page .cat-row .n { min-width: 0; }
+.exp-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 12px; }
+.exp-act { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 8px 10px; border-radius: 12px; font-size: calc(15px * var(--ts, 1)); font-weight: 600; background: var(--card); color: var(--blue); box-shadow: var(--shadow); border: 1px solid var(--glass-border, rgba(0,0,0,.06)); min-width: 0; }
+.exp-act span { min-width: 0; overflow-wrap: break-word; line-height: 1.15; text-align: center; }
+@media (max-width: 374px) { .exp-act { gap: 5px; padding: 8px 6px; } }
+.exp-act svg { flex: none; }
+.exp-act.primary-act { background: var(--btn, var(--brand)); color: #fff; border-color: transparent; }
+.exp-act:active { opacity: .75; }
+.exp-list-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 18px 0 8px; min-width: 0; }
+.exp-list-head .group-title { margin: 0 0 0 4px; }
+.mini-seg { display: inline-flex; flex: none; padding: 2px; border-radius: 9px; gap: 1px; }
+.mini-seg button { flex: none; height: 28px; padding: 0 11px; border-radius: 7px; font-size: calc(13px * var(--ts, 1)); font-weight: 600; }
+.exp-groups > details.exp-grp { padding: 4px 16px; margin: 0 0 10px; }
+.exp-grp > summary { min-height: 44px; gap: 8px; }
+.exp-grp .eg-label { flex: 1 1 auto; min-width: 0; font-size: calc(15px * var(--ts, 1)); font-weight: 650; letter-spacing: -0.1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.exp-grp .eg-count { flex: none; font-size: calc(12px * var(--ts, 1)); color: var(--text-secondary); white-space: nowrap; }
+.exp-grp .eg-total { flex: none; font-size: calc(15px * var(--ts, 1)); font-weight: 650; font-variant-numeric: tabular-nums; text-align: right; }
+.exp-grp > .dt-body > .group { margin: 2px -16px 0; border-radius: 0; background: transparent; }
+.exp-grp .row { padding-left: 0; padding-right: 0; }
+.exp-grp[open] > summary { border-bottom: 0.5px solid var(--separator); }
+/* Expense rows inside groups: keep merchant names whole (ellipsis rather than breaking mid-word on narrow screens). */
+.exp-grp .row .title { overflow-wrap: normal; word-break: normal; }
+.exp-grp > summary { flex-wrap: nowrap; }
+.exp-grp .eg-label { flex: 1 1 auto; }
+@media (max-width: 374px) { html[data-ts-big] .mini-seg button { padding: 0 5px; } html[data-ts-big] .exp-grp .eg-count { display: none; } }
+html[data-ts-big] .exp-grp > summary { flex-wrap: wrap; row-gap: 2px; }
+html[data-ts-big] .exp-grp .eg-label { flex: 1 0 auto; }
+.content { padding-bottom: calc(64px + 52px + env(safe-area-inset-bottom, 0px)); }
 
 /* ===== Expenses period view ===== */
 .exp-seg { margin-bottom: 12px; }
@@ -3900,6 +3973,7 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") SpareStore.flush(); });
   let dateFmt = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "short", day: "numeric" });
   let monthFmt = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "long" });
+  let shortMonthFmt = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "short" });
   let weekdayFmt = new Intl.DateTimeFormat("en-CA", { weekday: "short" });
 
   const db = { version: 2, dataVersion: L.DATA_VERSION, privacy: L.sanitizePrivacy({}), currentProfileId: null, profiles: [], premium: false, premiumPlan: null, lastPremiumPlan: null, affiliateDisclosure: false, signupBonusOverrides: {}, customSignupOffers: [], ownerEditSignup: false };
@@ -3994,6 +4068,7 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
     const loc = state.locale || "en-CA";
     dateFmt = new Intl.DateTimeFormat(loc, { year: "numeric", month: "short", day: "numeric" });
     monthFmt = new Intl.DateTimeFormat(loc, { year: "numeric", month: "long" });
+    shortMonthFmt = new Intl.DateTimeFormat(loc, { year: "numeric", month: "short" });
     weekdayFmt = new Intl.DateTimeFormat(loc, { weekday: "short" });
     try { document.documentElement.lang = loc; } catch (e) {}
   }
@@ -4314,6 +4389,7 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
     root.style.colorScheme = m === "auto" ? "" : m;
     const scale = currentTextScale();
     if (Math.abs(scale - 1) < 0.001) root.style.removeProperty("--ts"); else root.style.setProperty("--ts", String(scale));
+    if (scale >= 1.2) root.setAttribute("data-ts-big", ""); else root.removeAttribute("data-ts-big");
     if (db.privacy && db.privacy.reduceMotion) root.setAttribute("data-reduce-motion", "on"); else root.removeAttribute("data-reduce-motion");
     try {
       if (m === "auto") localStorage.removeItem("spare-theme-mode"); else localStorage.setItem("spare-theme-mode", m);
@@ -6336,6 +6412,54 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
     }
     return map;
   }
+  /* Variable spending > Expenses: grouped by Day / Week / Month, each group collapsible.
+     Collapse state is stored per grouping mode (key includes the mode), so collapsing a day
+     never collapses a week or month group, and each mode keeps its own open/closed groups. */
+  const EXP_GROUP_MODES = ["day", "week", "month"];
+  let expGroupMode = (function () { try { const m = localStorage.getItem("spare-exp-group-mode"); return EXP_GROUP_MODES.indexOf(m) >= 0 ? m : "day"; } catch (e) { return "day"; } })();
+  function setExpGroupMode(m) { if (EXP_GROUP_MODES.indexOf(m) < 0) return; expGroupMode = m; try { localStorage.setItem("spare-exp-group-mode", m); } catch (e) {} }
+  function isoOf(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+  function expensesSectionHtml(list) {
+    const mode = expGroupMode;
+    const loc = state.locale || "en-CA";
+    const dayF = new Intl.DateTimeFormat(loc, { weekday: "short", month: "short", day: "numeric" });
+    const mdF = new Intl.DateTimeFormat(loc, { month: "short", day: "numeric" });
+    const groups = {}, order = [];
+    list.forEach(function (e) {
+      const d = L.parseISODate(e.date);
+      let key, label;
+      if (mode === "month") { key = String(e.date).slice(0, 7); label = monthFmt.format(new Date(d.getFullYear(), d.getMonth(), 1)); }
+      else if (mode === "week") {
+        const back = (d.getDay() + 6) % 7;                       // weeks start on Monday
+        const st = new Date(d.getFullYear(), d.getMonth(), d.getDate() - back);
+        const en = new Date(st.getFullYear(), st.getMonth(), st.getDate() + 6);
+        key = isoOf(st);
+        label = mdF.format(st) + " – " + mdF.format(en) + (st.getFullYear() !== en.getFullYear() || expMode === "year" ? ", " + en.getFullYear() : "");
+      } else { key = String(e.date); label = dayF.format(d); }
+      if (!groups[key]) { groups[key] = { key: key, label: label, items: [] }; order.push(key); }
+      groups[key].items.push(e);
+    });
+    order.sort(function (a, b) { return a < b ? 1 : a > b ? -1 : 0; });
+    const modeSeg = '<div class="seg mini-seg" id="exp-group-seg" role="group" aria-label="Group expenses by">' +
+      EXP_GROUP_MODES.map(function (m) {
+        return '<button type="button" data-exp-group="' + m + '" aria-pressed="' + (m === mode) + '" class="' + (m === mode ? "on" : "") + '">' + m.charAt(0).toUpperCase() + m.slice(1) + "</button>";
+      }).join("") + "</div>";
+    const head = '<div class="exp-list-head" id="exp-list-head"><h2 class="group-title">Expenses</h2>' + modeSeg + "</div>";
+    const body = order.map(function (k) {
+      const g = groups[k];
+      const total = g.items.reduce(function (s, e) { return s + (Number(e.amount) || 0); }, 0);
+      const ckey = "expgrp-" + mode + "-" + k;
+      const stored = collapseStored(ckey);
+      const open = stored == null || stored === "1";
+      const n = g.items.length;
+      return '<details class="card collapsible exp-grp" id="exp-grp-' + esc(mode + "-" + k) + '" data-collapse="' + esc(ckey) + '" data-group-mode="' + mode + '"' + (open ? " open" : "") + ">" +
+        '<summary aria-expanded="' + (open ? "true" : "false") + '"><span class="eg-label">' + esc(g.label) + '</span><span class="eg-count">' + n + (n === 1 ? " expense" : " expenses") + '</span>' +
+        '<span class="eg-total tabular">' + esc(money(total)) + "</span>" +
+        '<svg class="dt-chev" width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 1l6 6-6 6"/></svg></summary>' +
+        '<div class="dt-body">' + expenseRowsHtml(g.items) + "</div></details>";
+    }).join("");
+    return head + '<div class="exp-groups" id="exp-groups" data-group-mode="' + mode + '">' + body + "</div>";
+  }
   function expenseRowsHtml(list) {
     const sorted = list.slice().sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
     return '<div class="group">' + sorted.map(function (e) {
@@ -6363,7 +6487,7 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
         '<div><span class="swatch" style="background:' + FIXED_COLOR + '"></span><span class="lk">Fixed bills</span><span class="lv tabular">' + esc(money(f.fixed)) + (pctF != null ? ' <em>' + pctF + "%</em>" : "") + "</span></div>" +
         '<div><span class="swatch" style="background:#FF2D55"></span><span class="lk">Variable</span><span class="lv tabular">' + esc(money(f.variable)) + (pctF != null ? ' <em>' + (100 - pctF) + "%</em>" : "") + "</span></div>" +
         '<div><span class="swatch" style="background:' + SUBS_COLOR + '"></span><span class="lk">Subscriptions</span><span class="lv tabular">' + esc(money(f.subs)) + "</span></div>" +
-      "</div></div>");
+      "</div>");
   }
   function fixedFreqLabel(f) { return f === "yearly" ? "Annually" : freqLabel(f); }
 
@@ -6458,31 +6582,31 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
     if (expView === "fixed") expView = "recurring";
     const recurring = expView === "recurring";
     setNav("Spending", "");
-    const topSeg = '<div class="seg exp-seg spend-top-seg" id="spend-top-seg" role="tablist" aria-label="Spending or recurring">' +
-      '<button type="button" role="tab" data-spend-top="spending" aria-selected="' + (!recurring) + '" class="' + (!recurring ? "on" : "") + '">Spending</button>' +
-      '<button type="button" role="tab" data-spend-top="recurring" aria-selected="' + recurring + '" class="' + (recurring ? "on" : "") + '">Recurring</button></div>';
-    if (recurring) { root.innerHTML = topSeg + renderRecurring(); return; }
-    const viewSeg = topSeg + '<div class="seg exp-seg sub-seg" id="exp-view-seg">' +
-      [["overview", "Overview"], ["variable", "Variable"]].map(function (v) {
-        return '<button type="button" data-exp-view="' + v[0] + '" class="' + (expView === v[0] ? "on" : "") + '">' + v[1] + "</button>";
+    // One top control for the three Spending views: Overview | Variable | Recurring.
+    const viewSeg = '<div class="seg exp-seg spend-view-seg" id="exp-view-seg" role="tablist" aria-label="Spending view">' +
+      [["overview", "Overview"], ["variable", "Variable"], ["recurring", "Recurring"]].map(function (v) {
+        const on = v[0] === "recurring" ? recurring : expView === v[0];
+        return '<button type="button" role="tab" data-exp-view="' + v[0] + '" aria-selected="' + on + '" class="' + (on ? "on" : "") + '">' + v[1] + "</button>";
       }).join("") + "</div>";
+    if (recurring) { root.innerHTML = viewSeg + renderRecurring(); return; }
 
     const ym = selectedYearMonth();
     const year = expYearValue();
     const isYear = expMode === "year";
     const chevL = '<svg width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 1 1 7l6 6"/></svg>';
     const chevR = '<svg width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 1l6 6-6 6"/></svg>';
-    const seg = '<div class="seg exp-seg" id="exp-seg">' +
+    const seg = '<div class="seg exp-seg period-seg" id="exp-seg" role="group" aria-label="Month or year">' +
       '<button type="button" data-exp-mode="month" class="' + (!isYear ? "on" : "") + '">Month</button>' +
       '<button type="button" data-exp-mode="year" class="' + (isYear ? "on" : "") + '">Year</button></div>';
     const label = !isYear ? monthFmt.format(new Date(ym.year, ym.month, 1)) : String(year);
-    const nav = '<div class="period-nav"><button type="button" id="btn-exp-prev" aria-label="Previous ' + expMode + '">' + chevL + "</button>" +
-      '<div class="plabel" id="exp-period-label">' + esc(label) + '</div>' +
-      '<button type="button" id="btn-exp-next" aria-label="Next ' + expMode + '">' + chevR + "</button></div>";
+    const shortLabel = !isYear ? shortMonthFmt.format(new Date(ym.year, ym.month, 1)) : String(year);
+    const nav = '<div class="period-bar" id="exp-period-bar"><div class="period-nav"><button type="button" id="btn-exp-prev" aria-label="Previous ' + expMode + '">' + chevL + "</button>" +
+      '<div class="plabel" id="exp-period-label" aria-label="' + esc(label) + '"><span class="pl-long" aria-hidden="true">' + esc(label) + '</span><span class="pl-short" aria-hidden="true">' + esc(shortLabel) + "</span></div>" +
+      '<button type="button" id="btn-exp-next" aria-label="Next ' + expMode + '">' + chevR + "</button></div>" + seg + "</div>";
     const actions =
-      '<div class="action-stack">' +
-        '<button type="button" class="action-card" id="btn-scan"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3.5"/><path d="M8 5V3m8 2V3"/></svg></span><span><div class="t">Scan receipt</div><div class="d">Take a photo or upload one — we\'ll read the merchant, total, and category</div></span></button>' +
-        '<button type="button" class="action-card" id="btn-add-exp"><span class="ic" style="background:rgba(52,199,89,.14);color:#34C759"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span><span><div class="t">Add manually</div><div class="d">Amount, date, merchant, and category</div></span></button>' +
+      '<div class="exp-actions" id="exp-actions">' +
+        '<button type="button" class="exp-act primary-act" id="btn-scan"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M8 9h8v6H8z"/></svg><span>Scan receipt</span></button>' +
+        '<button type="button" class="exp-act" id="btn-add-exp"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Add expense</span></button>' +
       "</div>";
     const fig = isYear ? periodFigures(year, null) : periodFigures(ym.year, ym.month);
     const overview = expView === "overview";
@@ -6496,6 +6620,7 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
       ? (isHidden() ? "" : (fig.income > 0 ? "Income " + money(fig.income) + " · " + (fig.income - fig.total >= 0 ? "left " + money(fig.income - fig.total) : "over by " + money(fig.total - fig.income)) : "No income recorded in this period"))
       : list.length + (list.length === 1 ? " expense" : " expenses");
     body += '<div class="card exp-total" id="exp-total"><div class="k">' + esc(periodName) + (overview ? " · total spending" : " · variable spending") + '</div><div class="v tabular">' + esc(money(mainTotal)) + '</div><div class="s" id="exp-total-sub">' + esc(sub1) + "</div></div>";
+    if (!overview) body += actions;
     if (overview) {
       body += fixedVsVariableCardHtml(fig, "Fixed vs. variable spending");
       if (isYear) body += yearBarsCard(year, fig.perMonth, "Monthly totals", "Tap a bar to open that month.");
@@ -6503,10 +6628,9 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
     } else {
       if (isYear) body += yearBarsCard(year, fig.variablePerMonth, "Monthly variable spending", "Tap a bar to open that month.");
       body += collapsibleCard("bycat", "exp-breakdown", "By category", breakdownSummary(rows), breakdownHtml(rows, "No expenses in this period yet."));
-      body += actions;
-      if (!isYear) body += list.length ? expenseRowsHtml(list) : '<div class="empty"><h3>No expenses this month</h3><p>Scan a receipt or add one by hand. Use the arrows to look at other months.</p></div>';
+      body += list.length ? expensesSectionHtml(list) : '<div class="empty"><h3>No expenses ' + (isYear ? "this year" : "this month") + '</h3><p>Scan a receipt or add an expense. Use the arrows to look at other ' + (isYear ? "years" : "months") + ".</p></div>";
     }
-    root.innerHTML = viewSeg + seg + nav + body;
+    root.innerHTML = '<div class="spend-page" data-spend-view="' + expView + '">' + viewSeg + nav + body + "</div>";
   }
   function yearBarsCard(year, totals, title, note) {
     const max = Math.max.apply(null, totals.concat([0]));
@@ -8938,6 +9062,8 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
     if (secAdd) { openAddOverlay(secAdd.id === "btn-add-sub" ? "subs" : "fixed"); return; }
     const rcAdd = e.target.closest("[data-recurring-add]");
     if (rcAdd) { openAddOverlay(rcAdd.getAttribute("data-recurring-add")); return; }
+    const grpBtn = e.target.closest("[data-exp-group]");
+    if (grpBtn) { setExpGroupMode(grpBtn.getAttribute("data-exp-group")); render(); return; }
     const expViewBtn = e.target.closest("[data-exp-view]");
     if (expViewBtn) {
       expView = expViewBtn.getAttribute("data-exp-view");
