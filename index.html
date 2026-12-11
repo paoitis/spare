@@ -1185,7 +1185,24 @@ html { background: var(--bg); }
 .update-banner { position: absolute; left: 12px; right: 12px; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); z-index: 80; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 18px; background: rgba(28,28,30,.94); color: #fff; font-size: 14px; font-weight: 600; }
 .update-banner span { flex: 1; }
 .update-banner button { background: var(--blue); color: #fff; border-radius: 12px; padding: 8px 14px; font-weight: 700; font-size: 14px; }
+.loc-explain { align-items: flex-start; } .loc-explain span { font-weight: 500; line-height: 1.35; } .loc-explain button { flex-shrink: 0; }
 .version-note { text-align: center; font-size: 12px; color: var(--text-tertiary); margin: 6px 0 4px; }
+/* ===== Grocery photo location ===== */
+.gt-pin { display: flex; align-items: flex-start; gap: 4px; color: var(--text-secondary); margin-top: 2px; }
+.gt-pin svg { flex-shrink: 0; opacity: .8; margin-top: 3px; }
+.gt-pin span { overflow-wrap: anywhere; }
+.purchased-at { margin: 0 0 14px; padding: 12px; border-radius: 18px; background: var(--glass, var(--card)); border: 1px solid var(--glass-border, transparent); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+.pa-head { display: flex; gap: 12px; align-items: flex-start; }
+.pa-thumb { width: 64px; height: 64px; border-radius: 14px; object-fit: cover; flex-shrink: 0; background: var(--fill); }
+.pa-body { flex: 1; min-width: 0; }
+.pa-title { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .3px; color: var(--text-secondary); margin-bottom: 2px; }
+.pa-name { font-size: 16px; font-weight: 650; }
+.pa-line { font-size: 13px; color: var(--text-secondary); margin-top: 2px; }
+.pa-none { font-size: 14px; color: var(--text-tertiary); }
+.pa-map { display: inline-block; margin-top: 8px; font-size: 15px; font-weight: 600; color: var(--blue); text-decoration: none; }
+.pa-attr { font-size: 11px; color: var(--text-tertiary); margin-top: 6px; }
+.pa-attr a { color: inherit; }
+.pa-copy { width: 100%; height: 38px; margin-top: 8px; font-size: 15px; font-weight: 600; }
   </style>
 </head>
 <body>
@@ -1789,6 +1806,41 @@ html { background: var(--bg); }
     const tax = rate == null ? null : roundMoney(subtotal * rate / 100);
     return { subtotal: subtotal, count: items.length, unpriced: unpriced, tax: tax, total: tax == null ? subtotal : roundMoney(subtotal + tax) };
   }
+  // Location of a grocery photo (where it was taken), kept as a purchase-location record for returns.
+  function sanitizeItemLoc(l) {
+    if (!l || typeof l !== "object") return null;
+    const lat = Number(l.lat), lon = Number(l.lon);
+    if (!isFinite(lat) || !isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
+    const acc = Number(l.accuracy), at = Number(l.at);
+    return {
+      lat: Math.round(lat * 1e6) / 1e6, lon: Math.round(lon * 1e6) / 1e6,
+      accuracy: isFinite(acc) && acc >= 0 ? Math.round(acc) : null,
+      at: isFinite(at) && at > 0 ? at : null,
+      name: String(l.name || "").slice(0, 120), address: String(l.address || "").slice(0, 300),
+      resolved: !!l.resolved
+    };
+  }
+  // Turn a Nominatim reverse-geocode answer into a place name and a short address. Never invents a name.
+  function placeFromNominatim(j) {
+    if (!j || typeof j !== "object" || j.error) return null;
+    const a = j.address && typeof j.address === "object" ? j.address : {};
+    const street = [a.house_number, a.road || a.pedestrian || a.footway].filter(Boolean).join(" ");
+    const city = a.city || a.town || a.village || a.hamlet || a.municipality || a.suburb || "";
+    const region = a.state || a.province || a.region || "";
+    const address = [street, city, region, a.postcode, a.country].filter(Boolean).join(", ") || String(j.display_name || "");
+    const generic = /^(yes|no)$/i;
+    let name = "";
+    if (j.name && !generic.test(String(j.name))) name = String(j.name);
+    else {
+      const keys = ["shop", "amenity", "supermarket", "building", "mall", "retail"];
+      for (let i = 0; i < keys.length && !name; i++) { const v = a[keys[i]]; if (v && !generic.test(String(v))) name = String(v); }
+    }
+    return { name: name.slice(0, 120), address: address.slice(0, 300) };
+  }
+  function mapsUrl(lat, lon, name) {
+    return "https://maps.apple.com/?ll=" + lat + "," + lon + "&q=" + encodeURIComponent(name || (lat + "," + lon));
+  }
+
   function sanitizeGroceryTrips(arr) {
     if (!Array.isArray(arr)) return [];
     return arr.filter(function (t) { return t && typeof t === "object" && t.id; }).map(function (t) {
@@ -1807,7 +1859,8 @@ html { background: var(--bg); }
             weight: numOrNull(i.weight) == null ? "" : numOrNull(i.weight),
             unit: i.unit === "lb" ? "lb" : "kg",
             thumb: typeof i.thumb === "string" && /^data:image\//.test(i.thumb) ? i.thumb : "",
-            priceSource: i.priceSource === "photo" ? "photo" : "manual"
+            priceSource: i.priceSource === "photo" ? "photo" : "manual",
+            loc: sanitizeItemLoc(i.loc)
           };
         })
       };
@@ -2292,7 +2345,8 @@ html { background: var(--bg); }
       notificationsOn: false,
       notified: {},
       hideAmounts: false,
-      hideOnOpen: false
+      hideOnOpen: false,
+      savePhotoLocation: true
     };
   }
 
@@ -2315,6 +2369,7 @@ html { background: var(--bg); }
     d.notified = data.notified && typeof data.notified === "object" ? data.notified : {};
     d.hideAmounts = !!data.hideAmounts;
     d.hideOnOpen = !!data.hideOnOpen;
+    d.savePhotoLocation = data.savePhotoLocation !== false;
     return d;
   }
 
@@ -2760,6 +2815,9 @@ html { background: var(--bg); }
     groceryLineTotal: groceryLineTotal,
     groceryTripTotals: groceryTripTotals,
     sanitizeGroceryTrips: sanitizeGroceryTrips,
+    sanitizeItemLoc: sanitizeItemLoc,
+    placeFromNominatim: placeFromNominatim,
+    mapsUrl: mapsUrl,
     parseShelfTag: parseShelfTag,
     semiMonthlyDays: semiMonthlyDays,
     daysUntil: daysUntil,
@@ -2820,6 +2878,7 @@ html { background: var(--bg); }
     notified: {},
     hideAmounts: false,
     hideOnOpen: false,
+    savePhotoLocation: true,
     tab: "home",
     profileId: null,
     profileName: "Me",
@@ -2876,7 +2935,8 @@ html { background: var(--bg); }
       notificationsOn: state.notificationsOn,
       notified: state.notified,
       hideAmounts: !!state.hideAmounts,
-      hideOnOpen: !!state.hideOnOpen
+      hideOnOpen: !!state.hideOnOpen,
+      savePhotoLocation: state.savePhotoLocation !== false
     };
   }
 
@@ -2910,6 +2970,7 @@ html { background: var(--bg); }
     state.notificationsOn = !!d.notificationsOn;
     state.notified = d.notified && typeof d.notified === "object" ? d.notified : {};
     state.hideOnOpen = !!d.hideOnOpen;
+    state.savePhotoLocation = d.savePhotoLocation !== false;
     state.hideAmounts = state.hideOnOpen ? true : !!d.hideAmounts;
     state.profileId = p.id;
     state.profileName = p.name;
@@ -3983,7 +4044,8 @@ html { background: var(--bg); }
         return '<div class="row gt-row">' +
           '<button type="button" class="gt-main" data-gt-edit="' + esc(it.id) + '">' +
             (it.thumb ? '<img class="gt-thumb" alt="" src="' + it.thumb + '">' : '<span class="gt-thumb ph" aria-hidden="true">🛒</span>') +
-            '<span class="grow"><div class="title">' + esc(it.name || "Item") + '</div><div class="sub">' + esc(tripItemSub(it)) + '</div></span>' +
+            '<span class="grow"><div class="title">' + esc(it.name || "Item") + '</div><div class="sub">' + esc(tripItemSub(it)) + '</div>' +
+            (it.loc ? '<div class="sub gt-pin"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg><span>' + esc(it.loc.resolved ? placeLabel(it.loc) : coordText(it.loc)) + '</span></div>' : "") + '</span>' +
             '<span class="meta"><div class="amount tabular">' + (it.price === "" ? "—" : esc(money(line))) + '</div></span>' +
           '</button>' +
           (it.mode === "weight" ? '<span class="gt-wtag">' + esc(it.unit) + '</span>' :
@@ -4022,7 +4084,8 @@ html { background: var(--bg); }
   function tripItemFormHtml(it) {
     const cur = esc(currencyCodeLabel());
     const w = it.mode === "weight";
-    return (it.thumb ? '<div class="gt-edit-photo"><img alt="Photo of the item" src="' + it.thumb + '"></div>' : "") +
+    const pa = purchasedAtHtml(it);
+    return (pa || (it.thumb ? '<div class="gt-edit-photo"><img alt="Photo of the item" src="' + it.thumb + '"></div>' : "")) +
       '<div class="form-group"><label for="f-tname">Item</label><input class="field" id="f-tname" value="' + esc(it.name || "") + '" placeholder="e.g. Bananas" autocomplete="off"></div>' +
       '<div class="form-group"><label>Sold by</label><div class="seg" id="gt-mode"><button type="button" data-gmode="qty" class="' + (w ? "" : "on") + '">Count</button><button type="button" data-gmode="weight" class="' + (w ? "on" : "") + '">Weight (loose produce)</button></div></div>' +
       '<div class="form-group"><label for="f-tprice" id="gt-price-label">' + (w ? "Price per " + esc(it.unit || "kg") : "Price each") + " (" + cur + ')</label><input class="field" id="f-tprice" inputmode="decimal" value="' + esc(it.price === "" || it.price == null ? "" : it.price) + '" placeholder="0.00"></div>' +
@@ -4049,6 +4112,7 @@ html { background: var(--bg); }
   function openTripItemSheet(it, note) {
     const draft = it ? Object.assign({ _existing: true }, it) : { name: "", price: "", mode: "qty", qty: 1, weight: "", unit: "kg", thumb: "", priceSource: "manual" };
     sheetMode = "gtitem";
+    draft._locFailed = !!(it && it._locFailed);
     sheetContext = { id: it ? it.id : null, mode: draft.mode, unit: draft.unit, thumb: draft.thumb || "", priceSource: draft.priceSource };
     openSheet(it ? "Edit item" : "Add item", (note ? '<p class="scan-error" style="margin-top:0">' + esc(note) + "</p>" : "") + tripItemFormHtml(draft));
     updateTripPreview();
@@ -4095,6 +4159,181 @@ html { background: var(--bg); }
     try { return (await scaledCanvas(file, 200)).toDataURL("image/jpeg", 0.6); } catch (e) { return ""; }
   }
 
+  /* ---- Grocery photo location (purchase-location record, for returns) ---- */
+  const GEO_CACHE_KEY = "spare-geo-cache-v1";
+  const LOC_EXPLAINED_KEY = "spare-loc-explained-v1";
+  let pendingLoc = null;          // { promise } started on the photo button tap
+  let geocodeBusy = false, lastGeocodeAt = 0;
+  let locRequestedForPhoto = false;
+
+  function locationEnabled() { return state.savePhotoLocation !== false; }
+  function requestPhotoLocation() {
+    // Called synchronously from the photo button tap so iOS counts it as a user action. Never blocks adding the item.
+    if (!locationEnabled() || !navigator.geolocation) { pendingLoc = null; return; }
+    pendingLoc = { promise: new Promise(function (resolve) {
+      let done = false;
+      const finish = function (v) { if (!done) { done = true; resolve(v); } };
+      try {
+        navigator.geolocation.getCurrentPosition(function (pos) {
+          const c = pos && pos.coords;
+          finish(c && isFinite(c.latitude) && isFinite(c.longitude) ? { lat: c.latitude, lon: c.longitude, accuracy: c.accuracy, at: pos.timestamp || Date.now() } : { failed: true });
+        }, function () { finish({ failed: true }); }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+      } catch (e) { finish({ failed: true }); }
+      setTimeout(function () { finish({ failed: true }); }, 12000);
+    }) };
+  }
+  async function takePendingLocation() {
+    const p = pendingLoc; pendingLoc = null;
+    if (!locationEnabled()) return { loc: null, failed: false, off: true };
+    if (!p) return { loc: null, failed: true };
+    const r = await p.promise;
+    if (!r || r.failed) return { loc: null, failed: true };
+    return { loc: L.sanitizeItemLoc({ lat: r.lat, lon: r.lon, accuracy: r.accuracy, at: r.at, resolved: false }), failed: false };
+  }
+  function dismissExplainLocation() {
+    const el = document.getElementById("loc-explain");
+    if (el) el.remove();
+  }
+  function maybeExplainLocation() {
+    // Non-blocking note, so it never gets in the way of the photo being read or edited.
+    if (document.getElementById("loc-explain")) return;
+    const app = document.getElementById("app") || document.body;
+    const el = document.createElement("div");
+    el.id = "loc-explain"; el.className = "update-banner loc-explain"; el.setAttribute("role", "status");
+    el.innerHTML = '<span>Spare saves where each grocery photo was taken, so you can show where it was bought if you need to return it. Only asked when you add a photo. You can turn this off in More › Save photo location.</span><button type="button" id="loc-explain-ok">Got it</button>';
+    app.appendChild(el);
+    el.querySelector("button").addEventListener("click", dismissExplainLocation);
+    setTimeout(dismissExplainLocation, 12000);
+  }
+  function geoCacheGet(lat, lon) {
+    try { const c = JSON.parse(localStorage.getItem(GEO_CACHE_KEY) || "{}"); return c[lat.toFixed(4) + "," + lon.toFixed(4)] || null; } catch (e) { return null; }
+  }
+  function geoCachePut(lat, lon, place) {
+    try {
+      const c = JSON.parse(localStorage.getItem(GEO_CACHE_KEY) || "{}");
+      c[lat.toFixed(4) + "," + lon.toFixed(4)] = place;
+      const keys = Object.keys(c); if (keys.length > 300) keys.slice(0, keys.length - 300).forEach(function (k) { delete c[k]; });
+      localStorage.setItem(GEO_CACHE_KEY, JSON.stringify(c));
+    } catch (e) {}
+  }
+  async function reverseGeocode(lat, lon) {
+    const hit = geoCacheGet(lat, lon);
+    if (hit) return hit;
+    const wait = 1100 - (Date.now() - lastGeocodeAt);           // Nominatim usage policy: at most 1 request per second
+    if (wait > 0) await new Promise(function (r) { setTimeout(r, wait); });
+    lastGeocodeAt = Date.now();
+    const url = "https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=" + encodeURIComponent(lat) + "&lon=" + encodeURIComponent(lon) + "&zoom=18&addressdetails=1";
+    const res = await fetch(url, { headers: { "Accept": "application/json" } });
+    if (!res.ok) throw new Error("geocode " + res.status);
+    const place = L.placeFromNominatim(await res.json()) || { name: "", address: "" };
+    geoCachePut(lat, lon, place);
+    return place;
+  }
+  function allTripItems() {
+    const out = [];
+    (state.groceryTrips || []).forEach(function (t) { (t.items || []).forEach(function (i) { if (i.loc) out.push({ trip: t, item: i }); }); });
+    return out;
+  }
+  function applyPlace(trip, item, place) {
+    item.loc.name = place.name || "";
+    item.loc.address = place.address || "";
+    item.loc.resolved = true;
+    if (!trip.store && item.loc.name) trip.store = item.loc.name;   // auto-fill only if the list has no store name yet; stays editable
+  }
+  async function resolvePendingLocations() {
+    if (geocodeBusy || navigator.onLine === false) return;
+    const todo = allTripItems().filter(function (x) { return !x.item.loc.resolved; });
+    if (!todo.length) return;
+    geocodeBusy = true;
+    let changed = false;
+    try {
+      for (let i = 0; i < todo.length; i++) {
+        const x = todo[i];
+        try { applyPlace(x.trip, x.item, await reverseGeocode(x.item.loc.lat, x.item.loc.lon)); changed = true; }
+        catch (e) { break; }    // offline or service unavailable: keep coordinates and try again later
+      }
+    } finally { geocodeBusy = false; }
+    if (changed) {
+      persist();
+      if (state.tab === "groceries") render();
+      if (sheetMode === "gtitem" && sheetContext && sheetContext.id) refreshPurchasedAt();
+    }
+  }
+  window.addEventListener("online", function () { resolvePendingLocations(); });
+  setTimeout(function () { resolvePendingLocations(); }, 2500);
+
+  function coordText(loc) { return loc.lat.toFixed(5) + ", " + loc.lon.toFixed(5); }
+  function placeLabel(loc) { return loc.name || loc.address || coordText(loc); }
+  function locDateTime(loc, trip) {
+    if (loc.at) { try { return new Intl.DateTimeFormat(state.locale || "en-CA", { dateStyle: "medium", timeStyle: "short" }).format(new Date(loc.at)); } catch (e) { return new Date(loc.at).toLocaleString(); } }
+    return trip ? tripDateLabel(trip) : "";
+  }
+  function purchasedAtHtml(it) {
+    const t = currentTrip();
+    if (!it || !it.thumb && !(it.loc)) return "";
+    let body;
+    if (!it.loc) {
+      body = it._locFailed || it.thumb ? '<div class="pa-none">Location not saved</div>' : "";
+      if (!body) return "";
+    } else {
+      const l = it.loc;
+      const title = l.resolved ? (l.name || l.address || coordText(l)) : coordText(l);
+      const addr = l.resolved && l.name && l.address ? l.address : (l.resolved ? "" : "Address not looked up yet" + (navigator.onLine === false ? " (offline)" : ""));
+      body = '<div class="pa-name">' + esc(title) + '</div>' +
+        (addr ? '<div class="pa-line">' + esc(addr) + '</div>' : "") +
+        (l.resolved && !l.name && !l.address ? '<div class="pa-line">No place name found; showing the coordinates.</div>' : "") +
+        '<div class="pa-line">' + esc(locDateTime(l, t)) + (l.accuracy != null ? " · accuracy ±" + l.accuracy + " m" : "") + '</div>' +
+        (l.resolved ? "" : '<div class="pa-line pa-coords">' + esc(coordText(l)) + '</div>') +
+        '<a class="pa-map" href="' + esc(L.mapsUrl(l.lat, l.lon, l.name || l.address)) + '" target="_blank" rel="noopener">Open in Maps</a>' +
+        '<div class="pa-attr">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</div>';
+    }
+    return '<div class="purchased-at" id="purchased-at"><div class="pa-head">' +
+      (it.thumb ? '<img class="pa-thumb" alt="Photo of the item" src="' + it.thumb + '">' : "") +
+      '<div class="pa-body"><div class="pa-title">Purchased at</div>' + body + '</div></div>' +
+      (it._existing ? '<button type="button" class="ghost-btn pa-copy" id="btn-return-info">Copy return info</button>' : "") + '</div>';
+  }
+  function findItemAnywhere(id) {
+    let found = null;
+    (state.groceryTrips || []).forEach(function (t) { (t.items || []).forEach(function (i) { if (i.id === id && !found) found = { trip: t, item: i }; }); });
+    return found;
+  }
+  function refreshPurchasedAt() {
+    const el = document.getElementById("purchased-at");
+    const f = sheetContext && sheetContext.id ? findItemAnywhere(sheetContext.id) : null;
+    if (!el || !f) return;
+    const tmp = document.createElement("div");
+    tmp.innerHTML = purchasedAtHtml(Object.assign({ _existing: true }, f.item));
+    if (tmp.firstChild) el.replaceWith(tmp.firstChild);
+  }
+  function returnInfoText(trip, it) {
+    const lines = [];
+    lines.push("Item: " + (it.name || "Item"));
+    const price = L.groceryLineTotal(it);
+    lines.push("Price: " + (it.price === "" || it.price == null ? "not recorded" : money(it.price) + (it.mode === "weight" ? "/" + it.unit : "") + (price !== it.price ? " (line total " + money(price) + ")" : "")));
+    lines.push("Date: " + (it.loc && it.loc.at ? locDateTime(it.loc, trip) : tripDateLabel(trip)));
+    const store = trip.store || (it.loc && it.loc.name) || "";
+    lines.push("Store: " + (store || "not recorded"));
+    if (it.loc) {
+      lines.push("Address: " + (it.loc.address || "not looked up yet"));
+      lines.push("Location: " + coordText(it.loc) + (it.loc.accuracy != null ? " (±" + it.loc.accuracy + " m)" : ""));
+      lines.push("Map: " + L.mapsUrl(it.loc.lat, it.loc.lon, it.loc.name || it.loc.address));
+    } else lines.push("Address: location not saved");
+    return lines.join("\n");
+  }
+  async function copyReturnInfo() {
+    const f = sheetContext && sheetContext.id ? findItemAnywhere(sheetContext.id) : null;
+    if (!f) return;
+    const text = returnInfoText(f.trip, f.item);
+    try {
+      if (navigator.share) { await navigator.share({ title: "Return info", text: text }); return; }
+    } catch (e) { if (e && e.name === "AbortError") return; }
+    try { await navigator.clipboard.writeText(text); showToast("Return info copied"); }
+    catch (e) {
+      try { const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); showToast("Return info copied"); }
+      catch (e2) { showToast("Could not copy"); }
+    }
+  }
+
   async function handleGroceryPhoto(file) {
     const t = currentTrip();
     if (!t || !file) return;
@@ -4130,12 +4369,20 @@ html { background: var(--bg); }
     };
     const live = currentTrip();
     if (!live) return void closeSheet();
-    live.items.push(item);
+    if (!pendingLoc && locationEnabled() && !locRequestedForPhoto) requestPhotoLocation();
+    locRequestedForPhoto = false;
+    const lr = await takePendingLocation();
+    if (lr.loc) item.loc = lr.loc;
+    const live2 = currentTrip();
+    if (!live2) return void closeSheet();
+    live2.items.push(item);
     persist();
     closeSheet();
     render();
+    if (lr.loc) resolvePendingLocations();
+    const locNote = lr.failed ? " · Location not saved" : "";
     if (tag.price != null && !tag.unit) {
-      showToast("Added " + money(tag.price) + (tag.alternatives ? " · check the price" : "") + " — tap to edit");
+      showToast("Added " + money(tag.price) + (tag.alternatives ? " · check the price" : "") + locNote + " — tap to edit");
     } else if (tag.price != null && tag.unit) {
       openTripItemSheet(item, "Found " + money(tag.price) + " per " + tag.unit + ". Enter the weight to add it to the total.");
     } else {
@@ -5248,6 +5495,11 @@ html { background: var(--bg); }
           '<span class="switch' + (db.affiliateDisclosure ? " on" : "") + '" aria-hidden="true"><i></i></span>' +
         "</button>" +
       "</div>" +
+      '<h2 class="group-title">Groceries</h2>' +
+      '<div class="group"><button type="button" class="toggle-row" id="btn-save-photo-location" role="switch" aria-checked="' + (locationEnabled() ? "true" : "false") + '" style="width:100%;text-align:left">' +
+        '<span><div class="title">Save photo location</div><div class="sub">Saves where a grocery photo was taken with the item, so you can show where it was bought if you need to return it. Only requested when you add a photo. On by default.</div></span>' +
+        '<span class="switch' + (locationEnabled() ? " on" : "") + '" aria-hidden="true"><i></i></span>' +
+      '</button></div>' +
       '<h2 class="group-title">Data</h2>' +
       '<div class="footer-actions">' +
         '<button type="button" class="ghost-btn" id="btn-sample">Load sample data</button>' +
@@ -6021,6 +6273,23 @@ html { background: var(--bg); }
     });
   })();
 
+  function startPhotoFlow(inputId) {
+    const inp = document.getElementById(inputId);
+    if (!inp) return;
+    // Runs inside the tap handler, so the location request and the camera both count as user actions on iOS.
+    if (locationEnabled()) {
+      requestPhotoLocation();
+      locRequestedForPhoto = true;
+      let seen = null; try { seen = localStorage.getItem(LOC_EXPLAINED_KEY); } catch (e) {}
+      if (!seen) {
+        try { localStorage.setItem(LOC_EXPLAINED_KEY, "1"); } catch (e) {}
+        setTimeout(maybeExplainLocation, 400);
+      }
+    }
+    inp.value = "";
+    inp.click();
+  }
+
   document.getElementById("tabbar").addEventListener("click", function (e) {
     const b = e.target.closest("button[data-tab]");
     if (!b) return;
@@ -6056,6 +6325,7 @@ html { background: var(--bg); }
     if (sample) return void loadSample();
     const clear = e.target.closest("#btn-clear");
     if (clear) return void clearAll();
+    if (e.target.closest("#btn-save-photo-location")) { state.savePhotoLocation = !locationEnabled(); persist(); render(); return; }
     if (e.target.closest("#btn-check-update")) {
       const st = document.getElementById("update-status");
       if (st) st.textContent = "Checking…";
@@ -6175,8 +6445,8 @@ html { background: var(--bg); }
     if (e.target.closest("#btn-add-glist-empty")) return void createTrip();
     if (e.target.closest("#btn-glist-back") || e.target.closest("#btn-gstaples-back")) { groceryView = "lists"; render(); return; }
     if (e.target.closest("#btn-open-staples")) { groceryView = "staples"; render(); return; }
-    if (e.target.closest("#btn-gphoto")) { const gi = document.getElementById("gphoto-input"); if (gi) { gi.value = ""; gi.click(); } return; }
-    if (e.target.closest("#btn-gpick")) { const gi = document.getElementById("gpick-input"); if (gi) { gi.value = ""; gi.click(); } return; }
+    if (e.target.closest("#btn-gphoto")) { startPhotoFlow("gphoto-input"); return; }
+    if (e.target.closest("#btn-gpick")) { startPhotoFlow("gpick-input"); return; }
     if (e.target.closest("#btn-delete-trip")) return void deleteTrip();
     const gtEdit = e.target.closest("[data-gt-edit]");
     if (gtEdit) { const t = currentTrip(); const it = t && t.items.find(function (x) { return x.id === gtEdit.getAttribute("data-gt-edit"); }); if (it) openTripItemSheet(it); return; }
@@ -6290,6 +6560,7 @@ html { background: var(--bg); }
     else if (sheetMode === "signup-offer") saveOfferEditor();
   });
   document.getElementById("sheet-body").addEventListener("click", async function (e) {
+    if (e.target.closest("#btn-return-info")) return void copyReturnInfo();
     if (e.target.id === "ocr-fallback") {
       closeSheet();
       openExpSheet(null);
