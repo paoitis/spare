@@ -1233,6 +1233,27 @@ html { background: var(--bg); }
 .gest-empty { font-size: 17px; font-weight: 600; margin-bottom: 6px; }
 .staples-name-row { display: flex; align-items: center; gap: 10px; }
 .staples-name-row .field { flex: 1; min-width: 0; font-size: 20px; font-weight: 700; }
+/* ===== Home tiles ===== */
+.tile-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 4px 0 20px; }
+.tile {
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 4px;
+  min-height: 128px; padding: 14px; text-align: left; border-radius: 22px;
+  background: var(--glass); border: 1px solid var(--glass-border);
+  -webkit-backdrop-filter: saturate(180%) blur(24px); backdrop-filter: saturate(180%) blur(24px);
+  box-shadow: var(--glass-shadow), inset 0 1px 0 rgba(255,255,255,.35);
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent; cursor: pointer;
+  transition: transform .15s ease;
+}
+.tile:active { transform: scale(.97); }
+.tile-title { font-size: 13px; font-weight: 650; color: var(--text-secondary); }
+.tile-value { font-size: 24px; font-weight: 800; letter-spacing: -0.6px; margin-top: auto; max-width: 100%; overflow-wrap: anywhere; }
+.tile-value.small { font-size: 18px; }
+.tile-sub { font-size: 12px; color: var(--text-secondary); max-width: 100%; overflow-wrap: anywhere; line-height: 1.3; }
+.tile-bar { display: flex; width: 100%; height: 8px; border-radius: 4px; overflow: hidden; background: var(--fill); margin-top: 2px; }
+.tile-bar span { display: block; height: 100%; }
+.tile-dots { display: flex; gap: 5px; margin-top: 2px; }
+.tile-dots span { width: 10px; height: 10px; border-radius: 50%; }
+.home-tile-detail .group-title:first-child { margin-top: 0; }
   </style>
 </head>
 <body>
@@ -3919,6 +3940,94 @@ html { background: var(--bg); }
     }).join("") + "</div>";
   }
 
+  /* ---- Home: compact tiles (from "Fixed vs variable" downward). Each tile opens an overlay with the full card. ---- */
+  function homeTileData() {
+    const summary = incomeThisMonth();
+    const ymH = selectedYearMonth();
+    const subs = totalMonthlySubs();
+    const exp = totalExpensesThisMonth();
+    const fixed = L.fixedMonthTotal(state.fixedExpenses, ymH.year, ymH.month);
+    return {
+      fixed: fixed, exp: exp, subs: subs, spending: subs + exp + fixed,
+      nextBills: L.upcomingFixedDue(state.fixedExpenses, new Date(), 3),
+      deposits: summary.deposits,
+      upcoming: state.subscriptions.slice().sort(function (a, b) { return a.nextRenewal < b.nextRenewal ? -1 : 1; }).slice(0, 3),
+      nextSale: L.upcomingSaleEvents(new Date(), 2)[0]
+    };
+  }
+  function homeTiles(d) {
+    const tiles = [];
+    const cats = categoryTotals();
+    const catEntries = L.CATEGORIES.map(function (c) { return { name: c, value: cats[c] || 0, color: L.CATEGORY_COLORS[c] }; }).filter(function (e) { return e.value > 0; }).sort(function (a, b) { return b.value - a.value; });
+    if (d.spending > 0) {
+      const parts = [["Fixed", d.fixed, FIXED_COLOR], ["Variable", d.exp, "#FF2D55"], ["Subs", d.subs, SUBS_COLOR]];
+      tiles.push({ id: "fvv", title: "Fixed vs. variable", value: money(d.spending), sub: "spent this month",
+        visual: '<div class="tile-bar" aria-hidden="true">' + parts.map(function (p) { return p[1] > 0 ? '<span style="width:' + (p[1] / d.spending * 100).toFixed(2) + '%;background:' + p[2] + '"></span>' : ""; }).join("") + "</div>" });
+    }
+    if (d.nextBills.length) {
+      const u = d.nextBills[0];
+      const days = L.daysUntil(u.date);
+      tiles.push({ id: "bills", title: "Next bills due", value: money(u.amount), sub: (u.name || "Bill") + " · " + (days === 0 ? "today" : days === 1 ? "tomorrow" : days < 0 ? "overdue" : "in " + days + " days") });
+    }
+    if (d.deposits.length) {
+      const sum = d.deposits.reduce(function (a, x) { return a + (Number(x.amount) || 0); }, 0);
+      tiles.push({ id: "deposits", title: "Deposits this month", value: money(sum), sub: d.deposits.length + (d.deposits.length === 1 ? " deposit" : " deposits") });
+    }
+    if (catEntries.length && expensesThisMonth().length) {
+      tiles.push({ id: "cats", title: "Spending by category", value: money(catEntries.reduce(function (a, e) { return a + e.value; }, 0)), sub: "Top: " + catEntries[0].name,
+        visual: '<div class="tile-dots" aria-hidden="true">' + catEntries.slice(0, 5).map(function (e) { return '<span style="background:' + e.color + '"></span>'; }).join("") + "</div>" });
+    }
+    if (state.subscriptions.length) {
+      const nx = d.upcoming[0];
+      tiles.push({ id: "renewals", title: "Upcoming renewals", value: money(totalMonthlySubs()), sub: nx ? "per month · next " + (nx.name || "subscription") : "per month" });
+    }
+    const gest = L.grocerySpendEstimate(state.groceryTrips, new Date(), 12);
+    if (gest.enough) {
+      tiles.push({ id: "grocery", title: "Grocery estimate", value: money(gest.weekly), sub: "per week · " + money(gest.monthly) + "/month" });
+    }
+    if (d.nextSale) {
+      const days = L.daysUntil(d.nextSale.date);
+      tiles.push({ id: "sale", title: "Next sale event", value: d.nextSale.name, sub: days === 0 ? "Today" : days === 1 ? "Tomorrow" : "In " + days + " days", small: true });
+    }
+    return tiles;
+  }
+  function homeTilesHtml(d) {
+    const tiles = homeTiles(d);
+    if (!tiles.length) return "";
+    return '<div class="tile-grid" id="home-tiles">' + tiles.map(function (t) {
+      return '<button type="button" class="tile" data-home-tile="' + t.id + '" aria-haspopup="dialog">' +
+        '<span class="tile-title">' + esc(t.title) + "</span>" +
+        '<span class="tile-value tabular' + (t.small ? " small" : "") + '">' + esc(t.value) + "</span>" +
+        (t.visual || "") +
+        '<span class="tile-sub">' + esc(t.sub || "") + "</span>" +
+        "</button>";
+    }).join("") + "</div>";
+  }
+  function openHomeTile(id) {
+    const d = homeTileData();
+    let title = "", body = "";
+    if (id === "fvv") { title = "Fixed vs. variable"; body = fixedVsVariableCardHtml({ fixed: d.fixed, variable: d.exp, subs: d.subs, total: d.spending }, "This month's budget"); }
+    else if (id === "bills") {
+      title = "Next bills due";
+      body = '<div class="group" id="home-bills">' + d.nextBills.map(function (u) {
+        const days = L.daysUntil(u.date);
+        const when = days === 0 ? "Today" : days === 1 ? "Tomorrow" : days < 0 ? "Overdue" : "In " + days + " days";
+        return '<button type="button" class="row' + (days <= 7 ? " soon" : "") + '" data-goto-fixed="1"><span class="glyph" style="background:' + (L.FIXED_GROUP_COLORS[u.item.category] || FIXED_COLOR) + '">' + esc(initials(u.name || "Bill")) + "</span>" +
+          '<span class="grow"><div class="title">' + esc(u.name) + '</div><div class="sub renew">' + esc(when + " · " + dateFmt.format(L.parseISODate(u.date))) + "</div></span>" +
+          '<span class="meta"><div class="amount tabular">' + esc(money(u.amount)) + "</div></span></button>";
+      }).join("") + "</div>";
+    }
+    else if (id === "deposits") { title = "Deposits this month"; body = depositRowsHtml(d.deposits, "No pay or benefit deposits dated in this month."); }
+    else if (id === "cats") { title = "Spending by category"; body = '<section class="card chart-card">' + donutSvg(categoryTotals()) + "</section>"; }
+    else if (id === "renewals") { title = "Upcoming renewals"; body = '<div class="group">' + d.upcoming.map(subRow).join("") + "</div>"; }
+    else if (id === "grocery") { title = "Grocery estimate"; body = groceryEstimateCardHtml(L.grocerySpendEstimate(state.groceryTrips, new Date(), 12)); }
+    else if (id === "sale") { title = "Next sale event"; body = '<div class="group">' + eventRow(d.nextSale) + "</div>"; }
+    else return;
+    sheetMode = "hometile";
+    sheetContext = { tile: id };
+    openSheet(title, '<div class="home-tile-detail" data-tile="' + id + '">' + body + "</div>", { hideRight: true, left: "Close" });
+  }
+
   function renderHome(root) {
     setNav("Home", "");
     const summary = incomeThisMonth();
@@ -3968,22 +4077,7 @@ html { background: var(--bg); }
         "</div>" +
       "</section>" +
       payBreakdownHtml(ymH) +
-      '<h2 class="group-title">Fixed vs. variable</h2>' +
-      fixedVsVariableCardHtml({ fixed: fixed, variable: exp, subs: subs, total: spending }, "This month's budget") +
-      (nextBills.length ? '<h2 class="group-title">Next bills due</h2><div class="group" id="home-bills">' + nextBills.map(function (u) {
-        const days = L.daysUntil(u.date);
-        const when = days === 0 ? "Today" : days === 1 ? "Tomorrow" : "In " + days + " days";
-        return '<button type="button" class="row' + (days <= 7 ? " soon" : "") + '" data-goto-fixed="1"><span class="glyph" style="background:' + (L.FIXED_GROUP_COLORS[u.item.category] || FIXED_COLOR) + '">' + esc(initials(u.name || "Bill")) + "</span>" +
-          '<span class="grow"><div class="title">' + esc(u.name) + '</div><div class="sub renew">' + esc(when + " · " + dateFmt.format(L.parseISODate(u.date))) + "</div></span>" +
-          '<span class="meta"><div class="amount tabular">' + esc(money(u.amount)) + "</div></span></button>";
-      }).join("") + "</div>" : "") +
-      '<h2 class="group-title">Deposits this month</h2>' +
-      depositRowsHtml(summary.deposits, "No pay or benefit deposits dated in this month.") +
-      '<h2 class="group-title">Spending by category</h2>' +
-      '<section class="card chart-card">' + donutSvg(categoryTotals()) + "</section>" +
-      '<h2 class="group-title">Upcoming renewals</h2>' +
-      (upcoming.length ? '<div class="group">' + upcoming.map(subRow).join("") + "</div>" : '<div class="card"><div class="muted">No subscriptions yet.</div></div>') +
-      (nextSale ? '<h2 class="group-title">Next sale event</h2><div class="group">' + eventRow(nextSale) + "</div>" : "") +
+      homeTilesHtml({ fixed: fixed, exp: exp, subs: subs, spending: spending, nextBills: nextBills, deposits: summary.deposits, upcoming: upcoming, nextSale: nextSale }) +
       '<div class="footer-actions">' +
         '<button type="button" class="ghost-btn" id="btn-sample">Load sample data</button>' +
         '<button type="button" class="danger-btn" id="btn-clear">Clear all</button>' +
@@ -6519,7 +6613,9 @@ html { background: var(--bg); }
     if (taxMar) { taxIn().married = taxMar.getAttribute("data-tax-married"); persist(); render(); return; }
     if (e.target.closest("#btn-tax-to-income")) return void taxToIncome();
     if (e.target.closest("#btn-benefits-to-income")) return void benefitsToIncome();
-    if (e.target.closest("[data-goto-fixed]")) { expView = "fixed"; state.tab = "expenses"; render(); return; }
+    const homeTile = e.target.closest("[data-home-tile]");
+    if (homeTile) return void openHomeTile(homeTile.getAttribute("data-home-tile"));
+    if (e.target.closest("[data-goto-fixed]")) { closeSheet(); expView = "fixed"; state.tab = "expenses"; render(); return; }
     const expViewBtn = e.target.closest("[data-exp-view]");
     if (expViewBtn) {
       expView = expViewBtn.getAttribute("data-exp-view");
