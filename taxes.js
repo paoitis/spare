@@ -48,6 +48,11 @@
     secopt: { label: "CRA T4130 Employers' Guide - Taxable Benefits and Allowances: ESPP / security options (box 14, code 38; CPP yes, EI no)", url: "https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4130/employers-guide-taxable-benefits-allowances.html", year: "2026" },
     tfsaRoom: { label: "CRA - TFSA contributions and contribution room", url: "https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/tax-free-savings-account/contributions.html", year: "2026" },
     rrspRoom: { label: "CRA - How contributions affect your RRSP deduction limit", url: "https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/rrsps-related-plans/contributing-a-rrsp-prpp/contributions-affect-your-rrsp-prpp-deduction-limit.html", year: "2026" },
+    gbChart: { label: "CRA - Determine if a benefit is taxable (benefits chart: premiums and contributions to insurance plans; CPP yes, EI no for non-cash, T4 code 40)", url: "https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/payroll/benefits-allowances/benefits-allowances-chart.html", year: "2026" },
+    gbPremiums: { label: "CRA - Premiums and contributions to insurance plans (group term life, group sickness or accident, private health services plan)", url: "https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/payroll/benefits-allowances/benefits-allowances-chart/premiums-contributions.html", year: "2026" },
+    gbT4130: { label: "CRA T4130 Employers' Guide - Group term life, group sickness or accident (AD&D, critical illness taxable; wage-loss plans not), private health services plan premiums", url: "https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4130/employers-guide-taxable-benefits-allowances.html", year: "2026" },
+    it428: { label: "CRA IT-428 (archived) - Wage loss replacement plans: benefits are tax-free if the employee paid all premiums", url: "https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/it428/archived-wage-loss-replacement-plans.html", year: "archived" },
+    rqGroup: { label: "Revenu Québec - Contributions to a group insurance plan (including a private health services plan): taxable benefit in Québec", url: "https://www.revenuquebec.ca/en/businesses/source-deductions-and-employer-contributions/calculating-source-deductions-and-contributions/special-cases-source-deductions-and-employer-contributions/taxable-benefits/list-of-taxable-benefits/insurance-plans/contributions-to-a-group-insurance-plan-including-a-private-health-services-plan/", year: "2026" },
     l10100: { label: "CRA - Line 10100 Employment income", url: "https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/about-your-tax-return/tax-return/completing-a-tax-return/personal-income/line-10100-employment-income.html", year: "2026" }
   };
 
@@ -168,6 +173,19 @@
     const v = Math.max(0, Number(value) || 0);
     return mode === "pct" ? grossPerPeriod * v / 100 : v;
   }
+  /* Employer match, shared by Taxes and Income > savings (a copy of this function lives in the budget logic; a test keeps them equal).
+     o: { ee: employee contribution per pay, gross: gross per pay, ratio: match % (blank -> blankRatio), blankRatio, cap, capMode: "pct" | "amount", capOn: "employer" | "employee" }
+     capOn "employer": employer = min(ratio x employee, cap)      e.g. 100% match, cap 4% of salary: employee 6% -> 4%, 2% -> 2%
+     capOn "employee": employer = ratio x min(employee, cap)      e.g. 50% match on the first 3%:   employee 10% -> 1.5%, 2% -> 1% */
+  function employerMatch(o) {
+    const ee = Math.max(0, Number(o.ee) || 0), gross = Math.max(0, Number(o.gross) || 0);
+    const blank = o.ratio === "" || o.ratio == null || isNaN(Number(o.ratio));
+    const ratio = blank ? (o.blankRatio == null ? 0 : o.blankRatio) : Math.max(0, Number(o.ratio));
+    const capN = Number(o.cap);
+    const hasCap = o.cap !== "" && o.cap != null && capN > 0;
+    const cap = !hasCap ? Infinity : (o.capMode === "amount" ? capN : gross * capN / 100);
+    return o.capOn === "employee" ? Math.min(ee, cap) * ratio / 100 : Math.min(ee * ratio / 100, cap);
+  }
   function payrollSavings(c, grossPerPeriod) {
     c = c || {};
     const eeRrsp = perPeriodAmount(c.rrspMode, c.rrspValue, grossPerPeriod);
@@ -175,23 +193,43 @@
     let er = 0;
     if (c.erType === "match") {
       const base = c.erMatchOn === "tfsa" ? eeTfsa : c.erMatchOn === "both" ? eeRrsp + eeTfsa : eeRrsp;
-      const cap = c.erMatchCap ? grossPerPeriod * (Number(c.erMatchCap) || 0) / 100 : Infinity;
-      er = Math.min(base, cap) * (Number(c.erMatchPct) || 0) / 100;
+      // Cap applies to the employer's contribution (default, e.g. "up to 4% of salary"); saved plans from before v15 keep "my contribution".
+      const capOn = c.erMatchCapOn === "employee" || c.erMatchCapOn === "employer" ? c.erMatchCapOn : ((c.erMatchPct || c.erMatchCap) ? "employee" : "employer");
+      er = employerMatch({ ee: base, gross: grossPerPeriod, ratio: c.erMatchPct, blankRatio: 100, cap: c.erMatchCap, capMode: "pct", capOn: capOn });
     } else if (c.erType === "flat") er = Math.max(0, Number(c.erValue) || 0);
     else if (c.erType === "pct") er = grossPerPeriod * Math.max(0, Number(c.erValue) || 0) / 100;
     const acct = c.erAccount === "dpsp" || c.erAccount === "tfsa" ? c.erAccount : "rrsp";
     // ESPP: employee buys shares with after-tax pay; employer match is a security-options benefit (T4 box 14, code 38).
     const eeEspp = perPeriodAmount(c.esppMode, c.esppValue, grossPerPeriod);
-    const eCap = c.esppMatchCapMode === "amount" ? Math.max(0, Number(c.esppMatchCap) || 0) : (c.esppMatchCap ? grossPerPeriod * (Number(c.esppMatchCap) || 0) / 100 : Infinity);
-    const erEspp = Math.min(eeEspp, eCap) * Math.max(0, Number(c.esppMatchPct) || 0) / 100;
+    const erEspp = employerMatch({ ee: eeEspp, gross: grossPerPeriod, ratio: c.esppMatchPct, blankRatio: 0, cap: c.esppMatchCap, capMode: c.esppMatchCapMode === "amount" ? "amount" : "pct", capOn: "employee" });
     return { eeRrsp: eeRrsp, eeTfsa: eeTfsa, er: er, erAccount: acct, eeEspp: eeEspp, erEspp: erEspp, erWithdrawable: c.erWithdrawable !== false && c.erWithdrawable !== "0" };
   }
-  function computeTax(gross, prov, rrspDeduct, rpp, union, erRrsp, erTfsa, erWithdrawable, erEspp) {
-    erEspp = erEspp || 0;
-    const pensionable = gross + erRrsp + erTfsa + erEspp;   // security options: pensionable
+  /* Group benefits (Manulife, Sun Life, Canada Life, Great-West, Blue Cross, other). All amounts are per paycheque and typed by the user.
+     Employee premiums come out of take-home after tax (no tax effect). Employer-paid parts:
+     - group term life, AD&D / critical illness: taxable benefit (T4 box 14 + code 40); CPP yes, EI no (non-cash)
+     - private health services plan (health / dental): not taxable federally; taxable for Québec income tax (RL-1 boxes A and J)
+     - LTD and STD (wage-loss replacement plans paying periodic benefits): not a taxable benefit
+     Sources: CRA benefits chart, CRA "Premiums and contributions to insurance plans", T4130, Revenu Québec group insurance page. */
+  const GB_KINDS = [["health", "Health / dental"], ["life", "Life insurance"], ["add", "AD&D / critical illness"], ["ltd", "Long-term disability (LTD)"], ["std", "Short-term disability (STD)"]];
+  const GB_CARRIERS = ["Manulife", "Sun Life", "Canada Life", "Great-West Life", "Blue Cross", "Other"];
+  function groupBenefits(g, prov) {
+    g = g || {};
+    const n = function (pre, k) { return Math.max(0, Number(g[pre + k]) || 0); };
+    const ee = {}, er = {};
+    GB_KINDS.forEach(function (k) { ee[k[0]] = n("ee", k[0]); er[k[0]] = n("er", k[0]); });
+    const qc = prov === "QC";
+    const taxablePens = er.life + er.add;                 // federal and Québec: taxable + pensionable (CPP/QPP), not insurable
+    const taxableOnly = qc ? er.health : 0;               // Québec income tax only (QPP/QPIP effect not modelled)
+    const sum = function (o) { return o.health + o.life + o.add + o.ltd + o.std; };
+    return { ee: ee, er: er, eeTotal: sum(ee), erTotal: sum(er), taxablePens: taxablePens, taxableOnly: taxableOnly,
+      carrier: String(g.carrier || ""), any: sum(ee) + sum(er) > 0 };
+  }
+  function computeTax(gross, prov, rrspDeduct, rpp, union, erRrsp, erTfsa, erWithdrawable, erEspp, benPens, benTax) {
+    erEspp = erEspp || 0; benPens = benPens || 0; benTax = benTax || 0;
+    const pensionable = gross + erRrsp + erTfsa + erEspp + benPens;   // security options and taxable insurance benefits: pensionable
     const insurable = gross + erTfsa + (erWithdrawable ? erRrsp : 0); // security options: non-cash, not insurable
     const c = contributions(pensionable, prov, insurable);
-    const income = gross + erRrsp + erTfsa + erEspp;
+    const income = gross + erRrsp + erTfsa + erEspp + benPens + benTax;
     const A = pos(income - rrspDeduct - erRrsp - rpp - union - c.cppEnhanced);
     let fedTax = federalTax(A, FED.R[0] * (c.cppBase + c.ei + c.qpip), gross).tax;
     if (prov === "QC") fedTax = fedTax * (1 - FED.abatementQC);
@@ -208,19 +246,23 @@
     const eeRrsp = sv.eeRrsp * periods, eeTfsa = sv.eeTfsa * periods, er = sv.er * periods;
     const erRrsp = sv.erAccount === "rrsp" ? er : 0, erTfsa = sv.erAccount === "tfsa" ? er : 0, erDpsp = sv.erAccount === "dpsp" ? er : 0;
     const eeEspp = sv.eeEspp * periods, erEspp = sv.erEspp * periods;
-    const t = computeTax(gross, prov, rrsp + eeRrsp, rpp, union, erRrsp, erTfsa, sv.erWithdrawable, erEspp);
+    const gb = groupBenefits(opts.groupBenefits, prov);
+    const gbPens = gb.taxablePens * periods, gbTax = gb.taxableOnly * periods, gbEE = gb.eeTotal * periods;
+    const t = computeTax(gross, prov, rrsp + eeRrsp, rpp, union, erRrsp, erTfsa, sv.erWithdrawable, erEspp, gbPens, gbTax);
     const c = t.c, fedTax = t.fedTax, provTax = t.provTax, pr = t.pr;
     const deductions = fedTax + provTax + c.cpp + c.cpp2 + c.ei + c.qpip + rpp + union;
     const savedEE = eeRrsp + eeTfsa + eeEspp;
-    const noE = computeTax(gross, prov, rrsp + eeRrsp, rpp, union, erRrsp, erTfsa, sv.erWithdrawable, 0);
+    const noE = computeTax(gross, prov, rrsp + eeRrsp, rpp, union, erRrsp, erTfsa, sv.erWithdrawable, 0, gbPens, gbTax);
     const esppExtraTax = (fedTax + provTax + c.cpp + c.cpp2) - (noE.fedTax + noE.provTax + noE.c.cpp + noE.c.cpp2);
-    const net = gross - deductions - rrsp - savedEE;
+    const noG = computeTax(gross, prov, rrsp + eeRrsp, rpp, union, erRrsp, erTfsa, sv.erWithdrawable, erEspp, 0, 0);
+    const gbExtraTax = (fedTax + provTax + c.cpp + c.cpp2) - (noG.fedTax + noG.provTax + noG.c.cpp + noG.c.cpp2);
+    const net = gross - deductions - rrsp - savedEE - gbEE;
     // tax saved by the RRSP contributions (payroll + other): same pay without them
-    const noR = computeTax(gross, prov, 0, rpp, union, erRrsp, erTfsa, sv.erWithdrawable, erEspp);
+    const noR = computeTax(gross, prov, 0, rpp, union, erRrsp, erTfsa, sv.erWithdrawable, erEspp, gbPens, gbTax);
     const rrspTaxSaved = pos((noR.fedTax + noR.provTax) - (fedTax + provTax));
     let marginal = null;
     if (gross > 0) {
-      const t2 = computeTax(gross + 100, prov, rrsp + eeRrsp, rpp, union, erRrsp, erTfsa, sv.erWithdrawable, erEspp);
+      const t2 = computeTax(gross + 100, prov, rrsp + eeRrsp, rpp, union, erRrsp, erTfsa, sv.erWithdrawable, erEspp, gbPens, gbTax);
       marginal = ((t2.fedTax + t2.provTax) - (fedTax + provTax)) / 100;
     }
     return {
@@ -229,6 +271,10 @@
       savings: { eeRrsp: r2(eeRrsp), eeTfsa: r2(eeTfsa), erRrsp: r2(erRrsp), erTfsa: r2(erTfsa), erDpsp: r2(erDpsp), employee: r2(savedEE), employer: r2(er + erEspp), total: r2(savedEE + er + erEspp),
         perPeriod: { eeRrsp: r2(sv.eeRrsp), eeTfsa: r2(sv.eeTfsa), er: r2(sv.er), eeEspp: r2(sv.eeEspp), erEspp: r2(sv.erEspp) }, erAccount: sv.erAccount, rrspTaxSaved: r2(rrspTaxSaved),
         eeEspp: r2(eeEspp), erEspp: r2(erEspp), esppExtraTax: r2(esppExtraTax) },
+      groupBenefits: { any: gb.any, carrier: gb.carrier, ee: gb.ee, er: gb.er,
+        eePerPay: r2(gb.eeTotal), eeYear: r2(gbEE), erPerPay: r2(gb.erTotal), erYear: r2(gb.erTotal * periods),
+        taxableBenefitYear: r2(gbPens + gbTax), taxableBenefitFederalYear: r2(gbPens), extraTaxYear: r2(gbExtraTax),
+        notTaxedYear: r2(gb.erTotal * periods - gbPens - gbTax) },
       net: r2(net), perPeriod: r2(net / periods), perMonth: r2(net / 12), periods: periods,
       averageRate: gross > 0 ? (fedTax + provTax) / gross : 0, marginalRate: marginal,
       savingsRate: gross > 0 ? (savedEE + er) / gross : 0,
@@ -466,7 +512,7 @@
 
   const api = { SRC: SRC, FED: FED, PROV: PROV, CPP: CPP, QPP: QPP, EI: EI, QPIP: QPIP, PERIODS: PERIODS, SALES_CA: SALES_CA, CCB: CCB, CGEB: CGEB, CWB: CWB, ACFB: ACFB, PROV_CHILD: PROV_CHILD,
     T4_BOXES: T4_BOXES, T1_LINES: T1_LINES, T4A_BOXES: T4A_BOXES, T5_BOXES: T5_BOXES, RRSP_RECEIPT: RRSP_RECEIPT, COVERAGE: COVERAGE, BCFB: BCFB, bcfb: bcfb,
-    SAVINGS_LIMITS: SAVINGS_LIMITS, payrollSavings: payrollSavings, PH_TAX: PH_TAX, PH_SSS: PH_SSS, PH_PHIC: PH_PHIC, PH_HDMF: PH_HDMF, PH_VAT: PH_VAT, PH_4PS: PH_4PS,
+    SAVINGS_LIMITS: SAVINGS_LIMITS, payrollSavings: payrollSavings, employerMatch: employerMatch, groupBenefits: groupBenefits, GB_KINDS: GB_KINDS, GB_CARRIERS: GB_CARRIERS, PH_TAX: PH_TAX, PH_SSS: PH_SSS, PH_PHIC: PH_PHIC, PH_HDMF: PH_HDMF, PH_VAT: PH_VAT, PH_4PS: PH_4PS,
     phIncomeTax: phIncomeTax, phSSS: phSSS, phPhilHealth: phPhilHealth, phPagIbig: phPagIbig, phTakeHome: phTakeHome, ph4ps: ph4ps,
     bpaf: bpaf, bpamb: bpamb, contributions: contributions, federalTax: federalTax, provincialTax: provincialTax, ontarioHealthPremium: ontarioHealthPremium,
     canadaTakeHome: canadaTakeHome, salesRate: salesRate, addTax: addTax, removeTax: removeTax, ccb: ccb, cgeb: cgeb, cwb: cwb, acfb: acfb, provChild: provChild, canadaBenefits: canadaBenefits,

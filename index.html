@@ -1119,7 +1119,7 @@ html { background: var(--bg); }
 .tax-row span:last-child { text-align: right; white-space: nowrap; }
 .tax-add { width: 100%; margin-top: 12px; height: 46px; border-radius: 23px; color: #fff; font-weight: 700; font-size: 16px; }
 .tax-add[disabled] { opacity: .45; }
-.tax-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tax-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: end; }
 .tax-disclaimer { font-size: 12px; color: var(--text-secondary); line-height: 1.45; padding: 12px 4px 4px; }
 .tax-srcs { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
 .tax-src { color: var(--blue); text-decoration: none; font-size: 12px; }
@@ -1305,6 +1305,17 @@ html.is-locked #app { filter: blur(14px); }
 .gt-name-hint{color:var(--orange,#ff9500);margin:6px 2px 0}
 .gt-barcode{margin:6px 2px 0;font-size:12px}
 .gt-off-attr a{color:inherit;text-decoration:underline}
+/* v15: group benefits, match, collapsible sources */
+.gb-grid { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 8px; align-items: center; }
+.gb-grid .gb-h { font-size: 12px; font-weight: 700; color: var(--text-secondary); text-align: center; }
+.gb-grid .gb-k { font-size: 13px; font-weight: 600; }
+.gb-grid .field { width: 100%; min-width: 0; padding-left: 10px; padding-right: 10px; }
+.tax-sources-box { margin-top: 10px; }
+.tax-sources-box:not([open]) > .tax-srcs { display: none; }
+.tax-sources-box > summary { cursor: pointer; font-weight: 700; color: var(--blue); font-size: 13px; padding: 6px 0; list-style: none; }
+.tax-sources-box > summary::-webkit-details-marker { display: none; }
+.tax-sources-box > summary::after { content: " ▾"; }
+.tax-sources-box[open] > summary::after { content: " ▴"; }
 </style>
 </head>
 <body>
@@ -1723,6 +1734,16 @@ html.is-locked #app { filter: blur(14px); }
     if (/%$/.test(t)) return Math.max(0, (parseFloat(t) || 0) * (Number(gross) || 0) / 100);
     return Math.max(0, parseFloat(t.replace(",", ".")) || 0);
   }
+  // Same rule as SpareTax.employerMatch in taxes.js (a test keeps the two equal).
+  function employerMatchPerPay(o) {
+    const ee = Math.max(0, Number(o.ee) || 0), gross = Math.max(0, Number(o.gross) || 0);
+    const blank = o.ratio === "" || o.ratio == null || isNaN(Number(o.ratio));
+    const ratio = blank ? (o.blankRatio == null ? 0 : o.blankRatio) : Math.max(0, Number(o.ratio));
+    const capN = Number(o.cap);
+    const hasCap = o.cap !== "" && o.cap != null && capN > 0;
+    const cap = !hasCap ? Infinity : (o.capMode === "amount" ? capN : gross * capN / 100);
+    return o.capOn === "employee" ? Math.min(ee, cap) * ratio / 100 : Math.min(ee * ratio / 100, cap);
+  }
   function entrySavingsPerPay(e) {
     if (!e || e.type === "benefit" || !e.savings) return null;
     const s = e.savings;
@@ -1730,6 +1751,12 @@ html.is-locked #app { filter: blur(14px); }
     const acct = s.erAccount === "dpsp" || s.erAccount === "tfsa" ? s.erAccount : "rrsp";
     const out = { gross: gross, rrsp: savingsAmount(s.rrsp, gross), tfsa: savingsAmount(s.tfsa, gross), employer: savingsAmount(s.employer, gross), erAccount: acct, takeHome: Number(e.amount) || 0,
       espp: savingsAmount(s.espp, gross), esppEmployer: savingsAmount(s.esppEmployer, gross), esppName: String(s.esppName || "").trim(), esppExtraTax: Math.max(0, Number(s.esppExtraTaxPerPay) || 0), rrspTaxSaved: Math.max(0, Number(s.rrspTaxSavedPerPay) || 0) };
+    // "A match of what I put in": computed from the employee amount, never typed in
+    if (s.erMode === "match") {
+      const base = s.erMatchOn === "tfsa" ? out.tfsa : s.erMatchOn === "both" ? out.rrsp + out.tfsa : out.rrsp;
+      out.employer = employerMatchPerPay({ ee: base, gross: gross, ratio: s.erRatio, blankRatio: 100, cap: s.erCap, capMode: "pct", capOn: s.erCapOn === "employee" ? "employee" : "employer" });
+    }
+    if (s.esppErMode === "match") out.esppEmployer = employerMatchPerPay({ ee: out.espp, gross: gross, ratio: s.esppRatio, blankRatio: 0, cap: s.esppCap, capMode: "pct", capOn: "employee" });
     if (!(out.rrsp || out.tfsa || out.employer || out.espp || out.esppEmployer || out.gross)) return null;
     return out;
   }
@@ -3096,7 +3123,7 @@ html.is-locked #app { filter: blur(14px); }
     monthlyIncomeAmount: monthlyIncomeAmount,
     depositsInMonth: depositsInMonth,
     depositsSummary: depositsSummary,
-    savingsAmount: savingsAmount, entrySavingsPerPay: entrySavingsPerPay, savingsSummary: savingsSummary, savingsYear: savingsYear, savingsRate: savingsRate,
+    savingsAmount: savingsAmount, entrySavingsPerPay: entrySavingsPerPay, employerMatchPerPay: employerMatchPerPay, savingsSummary: savingsSummary, savingsYear: savingsYear, savingsRate: savingsRate,
     parseYearMonth: parseYearMonth,
     yearMonthOf: yearMonthOf,
     shiftYearMonth: shiftYearMonth,
@@ -5445,19 +5472,26 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
   function pct(x) { return x == null ? "—" : (isHidden() ? "••%" : (x * 100).toFixed(1) + "%"); }
   function taxRow(k, v, strong) { return '<div class="tax-row' + (strong ? " strong" : "") + '"><span>' + esc(k) + '</span><span class="tabular">' + esc(v) + "</span></div>"; }
   function disclaimerHtml(keys) {
-    return '<div class="tax-disclaimer"><b>' + esc(TX.disclaimer) + "</b> Figures come from official government sources for the 2026 tax year or the July 2026 – June 2027 benefit year:" +
-      '<div class="tax-srcs">' + keys.map(taxSrcLink).join("") + "</div></div>";
+    const uniq = keys.filter(function (k, i) { return keys.indexOf(k) === i && TX.SRC[k]; });
+    return '<div class="tax-disclaimer"><b>' + esc(TX.disclaimer) + "</b> Figures come from official government sources for the 2026 tax year or the July 2026 – June 2027 benefit year." +
+      '<details class="tax-sources-box" id="tax-sources"><summary>Sources (' + uniq.length + ')</summary><div class="tax-srcs">' + uniq.map(taxSrcLink).join("") + "</div></details></div>";
   }
   function selField(id, label, value, options) {
     return '<label class="tax-field"><span class="tf-label">' + esc(label) + '</span><select class="field" data-tax="' + id + '">' +
       options.map(function (o) { return '<option value="' + o[0] + '"' + (String(value || options[0][0]) === o[0] ? " selected" : "") + ">" + esc(o[1]) + "</option>"; }).join("") + "</select></label>";
   }
   function taxContrib(t) {
-    return { rrspMode: t.rrspMode, rrspValue: t.rrspValue, tfsaMode: t.tfsaMode, tfsaValue: t.tfsaValue, erType: t.erType, erMatchPct: t.erMatchPct, erMatchCap: t.erMatchCap,
+    return { rrspMode: t.rrspMode, rrspValue: t.rrspValue, tfsaMode: t.tfsaMode, tfsaValue: t.tfsaValue, erType: t.erType, erMatchPct: t.erMatchPct, erMatchCap: t.erMatchCap, erMatchCapOn: t.erMatchCapOn || (t.erMatchPct || t.erMatchCap ? "employee" : "employer"),
       erMatchOn: t.erMatchOn, erValue: t.erValue, erAccount: t.erAccount, erWithdrawable: t.erWithdrawable !== "0",
       esppMode: t.esppMode, esppValue: t.esppValue, esppMatchPct: t.esppMatchPct, esppMatchCap: t.esppMatchCap, esppMatchCapMode: t.esppMatchCapMode };
   }
-  function caTakeHome(t) { return TX.canadaTakeHome({ pay: t.pay, frequency: t.frequency, prov: t.prov, rrsp: t.rrsp, rpp: t.rpp, union: t.union, contrib: taxContrib(t) }); }
+  function taxGroupBenefits(t) {
+    const g = { carrier: t.gbCarrier || "" };
+    TX.GB_KINDS.forEach(function (k) { g["ee" + k[0]] = t["gbee" + k[0]]; g["er" + k[0]] = t["gber" + k[0]]; });
+    return g;
+  }
+  function caTakeHome(t) { return TX.canadaTakeHome({ pay: t.pay, frequency: t.frequency, prov: t.prov, rrsp: t.rrsp, rpp: t.rpp, union: t.union, contrib: taxContrib(t), groupBenefits: taxGroupBenefits(t) }); }
+  const MATCH_EXAMPLE = { rrspMode: "pct", erType: "match", erMatchPct: "100", erMatchCap: "4", erMatchCapOn: "employer", erMatchOn: "rrsp", esppMode: "pct", esppMatchPct: "50", esppMatchCap: "3", esppMatchCapMode: "pct" };
   function freqButtons(t) {
     const freqs = ["weekly", "bi-weekly", "semi-monthly", "monthly", "yearly"];
     return '<div class="tax-field"><span class="tf-label">How often you are paid</span><div class="freq-grid" id="tax-freq">' + freqs.map(function (f) {
@@ -5466,24 +5500,72 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
   function contribCardHtml(t) {
     const modes = [["amount", "Amount per paycheque"], ["pct", "% of gross pay"]];
     const er = t.erType || "none";
+    const capOn = t.erMatchCapOn || (t.erMatchPct || t.erMatchCap ? "employee" : "employer");
     return '<div class="card tax-card" id="tax-contrib"><h3 class="card-title">Savings taken from pay</h3>' +
+      '<button type="button" class="link-btn" id="tax-match-example" style="margin:0 0 10px;text-align:left">Fill in an example: 100% match up to 4% of salary, ESPP 50% of the first 3%</button>' +
+      '<p class="hint" style="text-align:left;margin-top:-4px">Example values only, not official plan terms. Check your plan booklet.</p>' +
       '<div class="tax-two">' + selField("rrspMode", "RRSP (group RRSP)", t.rrspMode, modes) + taxField("rrspValue", t.rrspMode === "pct" ? "RRSP %" : "RRSP per paycheque", "", t.rrspValue) + "</div>" +
       '<div class="tax-two">' + selField("tfsaMode", "TFSA", t.tfsaMode, modes) + taxField("tfsaValue", t.tfsaMode === "pct" ? "TFSA %" : "TFSA per paycheque", "", t.tfsaValue) + "</div>" +
       selField("erType", "Employer contribution", er, [["none", "None"], ["match", "Matches my contribution"], ["flat", "Flat amount per paycheque"], ["pct", "% of gross pay"]]) +
-      (er === "match" ? '<div class="tax-two">' + taxField("erMatchPct", "Match % of what I put in", "", t.erMatchPct, { placeholder: "e.g. 50" }) + taxField("erMatchCap", "Up to % of salary", "", t.erMatchCap, { placeholder: "e.g. 6" }) + "</div>" +
-        selField("erMatchOn", "Matches contributions to", t.erMatchOn, [["rrsp", "RRSP"], ["tfsa", "TFSA"], ["both", "RRSP + TFSA"]]) : "") +
+      (er === "match" ? '<div class="tax-two">' + taxField("erMatchPct", "Employer matches (% of what I put in)", "", t.erMatchPct, { placeholder: "100 = dollar for dollar" }) + taxField("erMatchCap", "Cap (% of salary)", "", t.erMatchCap, { placeholder: "e.g. 4" }) + "</div>" +
+        selField("erMatchCapOn", "The cap is on", capOn, [["employer", "What the employer pays (e.g. match up to 4% of salary)"], ["employee", "What I put in (e.g. match the first 3% I contribute)"]]) +
+        selField("erMatchOn", "Matches contributions to", t.erMatchOn, [["rrsp", "RRSP"], ["tfsa", "TFSA"], ["both", "RRSP + TFSA"]]) +
+        '<p class="hint" style="text-align:left">Employer per paycheque = ' + (capOn === "employer" ? "the smaller of (match % × what you put in) and the cap" : "match % × the smaller of what you put in and the cap") + '. Leave the match blank for 100%. You choose any % for yourself above.</p>' : "") +
       (er === "flat" || er === "pct" ? taxField("erValue", er === "pct" ? "Employer % of gross" : "Employer amount per paycheque", "", t.erValue) : "") +
       (er !== "none" ? selField("erAccount", "Employer money goes to", t.erAccount, [["rrsp", "Group RRSP"], ["dpsp", "DPSP"], ["tfsa", "TFSA"]]) : "") +
       (er !== "none" && (t.erAccount || "rrsp") === "rrsp" ? selField("erWithdrawable", "Can you withdraw the employer's RRSP money while employed?", t.erWithdrawable, [["1", "Yes (cash benefit: CPP and EI apply)"], ["0", "No (non-cash: CPP only, no EI)"]]) : "") +
       '<div class="sav-sub"><div class="sav-sub-title">ESPP / company stock</div>' +
         '<div class="tax-two">' + selField("esppMode", "Your ESPP contribution", t.esppMode, modes) + taxField("esppValue", t.esppMode === "pct" ? "ESPP %" : "ESPP per paycheque", "", t.esppValue) + "</div>" +
-        '<div class="tax-two">' + taxField("esppMatchPct", "Employer match % (e.g. 25, 50, 100)", "", t.esppMatchPct, { placeholder: "e.g. 50" }) +
-          selField("esppMatchCapMode", "Match cap type", t.esppMatchCapMode, [["pct", "% of salary"], ["amount", "Amount per paycheque"]]) + "</div>" +
-        taxField("esppMatchCap", t.esppMatchCapMode === "amount" ? "Match cap (amount per paycheque, optional)" : "Match cap (% of salary, optional)", "", t.esppMatchCap) +
+        '<div class="tax-two">' + taxField("esppMatchPct", "Employer matches (% of what I put in)", "", t.esppMatchPct, { placeholder: "e.g. 50" }) +
+          selField("esppMatchCapMode", "Match applies to my first…", t.esppMatchCapMode, [["pct", "% of salary"], ["amount", "Amount per paycheque"]]) + "</div>" +
+        taxField("esppMatchCap", t.esppMatchCapMode === "amount" ? "…amount per paycheque (optional)" : "…% of salary (optional, e.g. 3)", "", t.esppMatchCap) +
         '<p class="hint" style="text-align:left">Your ESPP contribution comes from after-tax pay, so it doesn\'t lower tax withheld. The employer\'s ESPP contribution is a taxable security-options benefit reported in T4 box 14 and code 38; CPP applies, EI does not.</p>' +
       "</div>" +
       '<p class="hint" style="text-align:left">Payroll RRSP lowers income tax withheld, not CPP or EI. TFSA comes from after-tax pay. Employer RRSP or TFSA money is a taxable benefit; employer DPSP money is not (it shows as a pension adjustment in T4 box 52).</p>' +
       "</div>";
+  }
+  function matchSummaryHtml(t, r, per) {
+    const sp = r.savings.perPeriod, gp = Number(t.pay) || 0, yr = function (x) { return x * r.periods; };
+    const rows = [];
+    if ((t.erType === "match") && (sp.er || sp.eeRrsp || sp.eeTfsa)) {
+      rows.push(taxRow("Retirement: you put in", money(sp.eeRrsp + sp.eeTfsa) + " / pay · " + money(yr(sp.eeRrsp + sp.eeTfsa)) + " a year"));
+      rows.push(taxRow("Retirement: employer adds", money(sp.er) + " / pay · " + money(yr(sp.er)) + " a year" + (gp > 0 ? " (" + (sp.er / gp * 100).toFixed(2).replace(/\.?0+$/, "") + "% of salary)" : ""), true));
+    }
+    if (sp.eeEspp || sp.erEspp) {
+      rows.push(taxRow("ESPP: you put in", money(sp.eeEspp) + " / pay · " + money(yr(sp.eeEspp)) + " a year"));
+      rows.push(taxRow("ESPP: employer adds", money(sp.erEspp) + " / pay · " + money(yr(sp.erEspp)) + " a year" + (gp > 0 ? " (" + (sp.erEspp / gp * 100).toFixed(2).replace(/\.?0+$/, "") + "% of salary)" : ""), true));
+      const ratio = Number(t.esppMatchPct) || 0, cap = Number(t.esppMatchCap) || 0;
+      if (ratio && cap && t.esppMatchCapMode !== "amount") rows.push(taxRow("ESPP: most the employer can add", (ratio * cap / 100).toFixed(2).replace(/\.?0+$/, "") + "% of salary" + (gp > 0 ? " = " + money(gp * ratio * cap / 10000) + " / pay" : "")));
+    }
+    return rows.length ? '<div class="card tax-card" id="tax-match-summary"><h3 class="card-title">Employer match</h3>' + rows.join("") + "</div>" : "";
+  }
+  function gbCardHtml(t) {
+    const kinds = TX.GB_KINDS;
+    const inp = function (id) { return '<input class="field" inputmode="decimal" data-tax="' + id + '" value="' + esc(t[id] == null ? "" : t[id]) + '" placeholder="0" aria-label="' + esc(id) + '">'; };
+    return '<div class="card tax-card" id="tax-gb"><h3 class="card-title">Group benefits (Manulife, Sun Life, …)</h3>' +
+      selField("gbCarrier", "Insurer (just a label)", t.gbCarrier, [["", "Choose…"]].concat(TX.GB_CARRIERS.map(function (c) { return [c, c]; }))) +
+      '<p class="hint" style="text-align:left;margin-top:0">Type the amounts from your pay stub or benefits booklet, per paycheque. Spare doesn\'t know your premiums, so nothing is filled in for you.</p>' +
+      '<div class="gb-grid"><span></span><span class="gb-h">You pay</span><span class="gb-h">Employer pays</span>' +
+      kinds.map(function (k) { return '<span class="gb-k">' + esc(k[1]) + "</span>" + inp("gbee" + k[0]).replace('aria-label="' + "gbee" + k[0] + '"', 'aria-label="You pay, ' + esc(k[1]) + '"') + inp("gber" + k[0]).replace('aria-label="' + "gber" + k[0] + '"', 'aria-label="Employer pays, ' + esc(k[1]) + '"'); }).join("") +
+      "</div></div>";
+  }
+  function gbResultHtml(t, r, per) {
+    const g = r.groupBenefits;
+    if (!g.any) return "";
+    const rows = [];
+    if (g.eePerPay) rows.push(taxRow("Premiums you pay (taken from take-home, after tax)", per(g.eeYear)));
+    if (g.erPerPay) rows.push(taxRow("Employer-paid premiums", per(g.erYear)));
+    if (g.taxableBenefitYear) rows.push(taxRow("…of which a taxable benefit (T4 box 14, code 40" + (t.prov === "QC" ? "; RL-1 box A" : "") + ")", money(g.taxableBenefitYear) + " a year"));
+    if (g.extraTaxYear) rows.push(taxRow("Extra tax + CPP/QPP from that benefit (per year)", money(g.extraTaxYear)));
+    if (g.erPerPay && g.notTaxedYear > 0) rows.push(taxRow("…of which not taxed", money(g.notTaxedYear) + " a year"));
+    const notes = [];
+    if (g.er.life || g.er.add) notes.push("Employer-paid group term life and AD&amp;D / critical illness premiums are a taxable benefit (CRA: T4 box 14, code 40). CPP applies; EI doesn't, because it isn't cash.");
+    if (g.er.health) notes.push(t.prov === "QC" ? "Employer-paid health and dental (a private health services plan) is not taxable federally, but it is taxable for Québec income tax (Revenu Québec, RL-1 boxes A and J). The QPP/QPIP effect isn't included in this estimate." : "Employer-paid health and dental (a private health services plan) is not a taxable benefit federally (CRA). In Québec it would be taxable.");
+    if (g.er.ltd || g.er.std) notes.push("Employer-paid disability premiums for wage-loss plans (periodic benefits) are not a taxable benefit now, but benefits you receive later are taxable (less your own contributions).");
+    if (g.ee.ltd || g.ee.std) notes.push("If you pay all of the disability premiums yourself (after tax), benefits you receive are generally not taxable (CRA IT-428, archived). If the employer pays any part, benefits are taxable.");
+    if (g.ee.health) notes.push("Health and dental premiums you pay can be claimed as medical expenses on your tax return. Medical expense credit: " + (isHidden() ? "•••" : "Not available yet") + " (it depends on your total medical expenses and net income, so it isn't in this estimate).");
+    return '<div class="card tax-card" id="tax-gb-result"><h3 class="card-title">Group benefits (paycheque / month / year)</h3>' + rows.join("") +
+      notes.map(function (n) { return '<p class="hint" style="text-align:left">' + n + "</p>"; }).join("") + "</div>";
   }
   function renderTaxIncome(t) {
     if (state.country === "PH") return renderTaxIncomePH(t);
@@ -5498,8 +5580,28 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
         taxField("rrsp", "Other RRSP contributions (outside payroll)", "RRSP receipts → T1 line 20800", t.rrsp) +
         taxField("rpp", "Pension plan (RPP) contributions", "T4 box 20 → line 20700", t.rpp) +
         taxField("union", "Union dues", "T4 box 44 → line 21200", t.union) +
-      "</div>" + contribCardHtml(t) +
+      "</div>" + contribCardHtml(t) + gbCardHtml(t) +
+      '<div id="tax-live">' + taxLiveHtml(t, r, sv, per, L26) + "</div>";
+  }
+  function taxLiveFor(t) {
+    const r = caTakeHome(t);
+    const per = function (y) { return money(y / r.periods) + " / " + money(y / 12) + " / " + money(y); };
+    return taxLiveHtml(t, r, r.savings, per, TX.SAVINGS_LIMITS);
+  }
+  // Update only the results, so the field you are typing in (or about to tap) is never rebuilt.
+  function refreshTaxLive() {
+    const live = document.getElementById("tax-live");
+    if (!live || state.tab !== "taxes" || taxSeg !== "income" || state.country === "PH") return false;
+    const wasOpen = !!live.querySelector("details.tax-sources-box[open]");
+    live.innerHTML = taxLiveFor(taxIn());
+    if (wasOpen) { const d = live.querySelector("details.tax-sources-box"); if (d) d.open = true; }
+    return true;
+  }
+  function taxLiveHtml(t, r, sv, per, L26) {
+    const gb = r.groupBenefits;
+    return matchSummaryHtml(t, r, per) +
       '<div class="card exp-total" id="tax-result"><div class="k">Estimated take-home after taxes and savings</div><div class="v tabular">' + esc(money(r.perPeriod)) + '</div><div class="s">per paycheque · ' + esc(money(r.perMonth)) + " a month · " + esc(money(r.net)) + " a year</div></div>" +
+      gbResultHtml(t, r, per) +
       (sv.total > 0 ? '<div class="card tax-card" id="tax-savings"><h3 class="card-title">Your savings from pay (paycheque / month / year)</h3>' +
         (sv.eeRrsp ? taxRow("RRSP (you)", per(sv.eeRrsp)) : "") + (sv.eeTfsa ? taxRow("TFSA (you)", per(sv.eeTfsa)) : "") +
         (sv.employer ? taxRow("Employer match (" + sv.erAccount.toUpperCase() + ")", per(sv.employer)) : "") +
@@ -5522,15 +5624,15 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
         (r.union ? taxRow("Union dues (T4 box 44)", money(r.union)) : "") +
         (r.rrsp ? taxRow("Other RRSP (line 20800)", money(r.rrsp)) : "") +
         (sv.employee ? taxRow("Saved from your pay (RRSP + TFSA)", money(sv.employee)) : "") +
+        (r.groupBenefits.eeYear ? taxRow("Group benefit premiums you pay", money(r.groupBenefits.eeYear)) : "") +
         taxRow("Total income tax (compare with T4 box 22 → line 43700)", money(r.federal + (r.provincial || 0)), true) +
         taxRow("Average tax rate", pct(r.averageRate)) +
         taxRow("Marginal tax rate (next $100)", pct(r.marginalRate)) +
         (t.prov === "QC" ? '<p class="hint" style="text-align:left">Quebec tax uses Revenu Québec\'s 2026 brackets (14%, 19%, 24%, 25.75%) and the $18,952 basic personal amount. Other Quebec credits and the deduction for workers (up to $1,450) are not included. Federal tax includes the 16.5% Quebec abatement.</p>' : "") +
         '<button type="button" class="primary tax-add" id="btn-tax-to-income"' + (r.net > 0 ? "" : " disabled") + ">Use as my income in Spare</button>" +
       "</div>" +
-      '<div class="card tax-card" id="room-note"><div class="muted">Room limits: for 2026 the RRSP dollar limit is ' + esc(money(L26.rrspDollar2026)) + " (your own limit is 18% of last year's earned income up to that, minus any pension adjustment) and the TFSA dollar limit is " + esc(money(L26.tfsa2026)) + ". Check your own room in your CRA account.</div>" +
-        '<div class="tax-srcs">' + ["limits", "rrspRoom", "tfsaRoom"].map(taxSrcLink).join("") + "</div></div>" +
-      disclaimerHtml(["t4127jan", "t4127jul", "t4127csv", "cpp", "ei", "qpip", "t4", "rq", "rqEmp", "qcParams", "craSave", "t4130", "ita6"]);
+      '<div class="card tax-card" id="room-note"><div class="muted">Room limits: for 2026 the RRSP dollar limit is ' + esc(money(L26.rrspDollar2026)) + " (your own limit is 18% of last year's earned income up to that, minus any pension adjustment) and the TFSA dollar limit is " + esc(money(L26.tfsa2026)) + ". Check your own room in your CRA account.</div></div>" +
+      disclaimerHtml(["t4127jan", "t4127jul", "t4127csv", "cpp", "ei", "qpip", "t4", "rq", "rqEmp", "qcParams", "craSave", "t4130", "ita6", "limits", "rrspRoom", "tfsaRoom", "secopt", "gbChart", "gbPremiums", "gbT4130", "it428", "rqGroup"]);
   }
   function renderTaxIncomePH(t) {
     const r = TX.phTakeHome({ pay: t.pay, frequency: t.frequency || "semi-monthly", bonus: t.bonus });
@@ -5659,24 +5761,57 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
   /* ---- Savings (payroll RRSP / TFSA / DPSP) ---- */
   function savingsFormHtml(i) {
     const s = i.savings || {};
+    const sel = function (id, label, val, opts) { return '<label class="tax-field"><span class="tf-label">' + label + '</span><select class="field" id="' + id + '">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + ((val || opts[0][0]) === o[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select></label>"; };
+    const num = function (id, label, val, ph) { return '<label class="tax-field"><span class="tf-label">' + label + '</span><input class="field" id="' + id + '" inputmode="decimal" value="' + esc(val || "") + '" placeholder="' + ph + '"></label>'; };
+    const erMatch = s.erMode === "match", esMatch = s.esppErMode === "match";
     return '<details class="form-group" id="f-savings"' + (i.savings ? " open" : "") + '><summary style="font-weight:600;cursor:pointer">Savings taken from this pay (optional)</summary>' +
       '<p class="hint" style="text-align:left">Amounts per paycheque, or a percentage like 5% of gross. These are savings: they are not income and not spending.</p>' +
       '<label class="tax-field"><span class="tf-label">Gross pay per paycheque</span><input class="field" id="f-sgross" inputmode="decimal" value="' + esc(s.gross || "") + '" placeholder="e.g. 2500"></label>' +
       '<label class="tax-field"><span class="tf-label">RRSP from your pay</span><input class="field" id="f-srrsp" value="' + esc(s.rrsp || "") + '" placeholder="e.g. 125 or 5%"></label>' +
       '<label class="tax-field"><span class="tf-label">TFSA from your pay</span><input class="field" id="f-stfsa" value="' + esc(s.tfsa || "") + '" placeholder="e.g. 50"></label>' +
-      '<label class="tax-field"><span class="tf-label">Employer match per paycheque</span><input class="field" id="f-semp" value="' + esc(s.employer || "") + '" placeholder="e.g. 62.50 or 2.5%"></label>' +
+      sel("f-sermode", "Employer contribution is", erMatch ? "match" : "amount", [["amount", "A fixed amount or % of gross"], ["match", "A match of what I put in"]]) +
+      '<div id="f-ser-amount"' + (erMatch ? " hidden" : "") + '><label class="tax-field"><span class="tf-label">Employer match per paycheque</span><input class="field" id="f-semp" value="' + esc(s.employer || "") + '" placeholder="e.g. 62.50 or 2.5%"></label></div>' +
+      '<div id="f-ser-match"' + (erMatch ? "" : " hidden") + '><div class="tax-two">' + num("f-serratio", "Employer matches (% of what I put in)", s.erRatio, "100 = dollar for dollar") + num("f-sercap", "Cap (% of salary)", s.erCap, "e.g. 4") + "</div>" +
+        sel("f-sercapon", "The cap is on", s.erCapOn || "employer", [["employer", "What the employer pays (match up to 4% of salary)"], ["employee", "What I put in (match the first 3% I contribute)"]]) +
+        sel("f-sermon", "Matches contributions to", s.erMatchOn || "rrsp", [["rrsp", "RRSP"], ["tfsa", "TFSA"], ["both", "RRSP + TFSA"]]) + "</div>" +
       '<label class="tax-field"><span class="tf-label">Employer match goes to</span><select class="field" id="f-sacct">' + [["rrsp", "Group RRSP"], ["dpsp", "DPSP"], ["tfsa", "TFSA"]].map(function (o) { return '<option value="' + o[0] + '"' + ((s.erAccount || "rrsp") === o[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select></label>" +
       '<div class="sav-sub" id="f-espp"><div class="sav-sub-title">ESPP / company stock</div>' +
         '<label class="tax-field"><span class="tf-label">Your ESPP contribution per paycheque</span><input class="field" id="f-sespp" value="' + esc(s.espp || "") + '" placeholder="e.g. 100 or 5%"></label>' +
-        '<label class="tax-field"><span class="tf-label">Employer match per paycheque</span><input class="field" id="f-sesppemp" value="' + esc(s.esppEmployer || "") + '" placeholder="e.g. 50 or 2.5%"></label>' +
+        sel("f-sespmode", "Employer ESPP contribution is", esMatch ? "match" : "amount", [["amount", "A fixed amount or % of gross"], ["match", "A match of what I put in"]]) +
+        '<div id="f-sesp-amount"' + (esMatch ? " hidden" : "") + '><label class="tax-field"><span class="tf-label">Employer match per paycheque</span><input class="field" id="f-sesppemp" value="' + esc(s.esppEmployer || "") + '" placeholder="e.g. 50 or 2.5%"></label></div>' +
+        '<div id="f-sesp-match"' + (esMatch ? "" : " hidden") + '><div class="tax-two">' + num("f-sespprat", "Employer matches (% of what I put in)", s.esppRatio, "e.g. 50") + num("f-sesppcap", "Match applies to my first… (% of salary)", s.esppCap, "e.g. 3") + "</div></div>" +
         '<label class="tax-field"><span class="tf-label">Company name or ticker (optional)</span><input class="field" id="f-sesppname" value="' + esc(s.esppName || "") + '" placeholder="e.g. company name"></label>' +
         '<p class="hint" style="text-align:left">Your ESPP contribution comes from after-tax pay. The employer\'s contribution is a taxable security-options benefit (T4 box 14, code 38): CPP applies, EI does not.</p>' +
-      "</div></details>";
+      "</div>" +
+      '<button type="button" class="link-btn" id="f-smatch-example" style="text-align:left;margin-top:8px">Fill in an example: 100% match up to 4% of salary, ESPP 50% of the first 3%</button>' +
+      '<p class="hint" style="text-align:left;margin-top:2px">Example values only, not official plan terms. Check your plan booklet.</p>' +
+      '<div class="hint" id="f-smatch-out" style="text-align:left;font-weight:600"></div>' +
+      "</details>";
+  }
+  function updateSavingsMatchOut() {
+    const out = document.getElementById("f-smatch-out"); if (!out) return;
+    const sv = readSavingsForm();
+    const e = L.entrySavingsPerPay({ type: "salary", amount: 0, savings: sv || {} });
+    const fr = document.querySelector("#f-freq button.on");
+    const per = fr ? TX.PERIODS[fr.getAttribute("data-freq")] : null;
+    const yr = function (x) { return per ? " · " + money(x * per) + " a year" : ""; };
+    const parts = [];
+    if (e && sv && sv.erMode === "match") {
+      if (!e.gross && sv.erCap) parts.push("Enter gross pay per paycheque so the cap can be applied.");
+      else parts.push("Employer adds " + money(e.employer) + " per paycheque" + yr(e.employer) + (e.gross ? " (" + (e.employer / e.gross * 100).toFixed(2).replace(/\.?0+$/, "") + "% of salary)" : ""));
+    }
+    if (e && sv && sv.esppErMode === "match") {
+      if (!e.gross && sv.esppCap) parts.push("Enter gross pay per paycheque so the ESPP cap can be applied.");
+      else parts.push("Employer ESPP adds " + money(e.esppEmployer) + " per paycheque" + yr(e.esppEmployer) + (e.gross ? " (" + (e.esppEmployer / e.gross * 100).toFixed(2).replace(/\.?0+$/, "") + "% of salary)" : ""));
+    }
+    out.textContent = parts.join(" · ");
   }
   function readSavingsForm() {
     const g = function (id) { const el = document.getElementById(id); return el ? String(el.value || "").trim() : ""; };
     const out = { gross: g("f-sgross"), rrsp: g("f-srrsp"), tfsa: g("f-stfsa"), employer: g("f-semp"), erAccount: g("f-sacct") || "rrsp", espp: g("f-sespp"), esppEmployer: g("f-sesppemp"), esppName: g("f-sesppname") };
-    if (!out.gross && !out.rrsp && !out.tfsa && !out.employer && !out.espp && !out.esppEmployer) return null;
+    if (g("f-sermode") === "match") { out.erMode = "match"; out.erRatio = g("f-serratio").replace(/[^0-9.]/g, ""); out.erCap = g("f-sercap").replace(/[^0-9.]/g, ""); out.erCapOn = g("f-sercapon") === "employee" ? "employee" : "employer"; out.erMatchOn = g("f-sermon") || "rrsp"; out.employer = ""; }
+    if (g("f-sespmode") === "match") { out.esppErMode = "match"; out.esppRatio = g("f-sespprat").replace(/[^0-9.]/g, ""); out.esppCap = g("f-sesppcap").replace(/[^0-9.]/g, ""); out.esppEmployer = ""; }
+    if (!out.gross && !out.rrsp && !out.tfsa && !out.employer && !out.espp && !out.esppEmployer && !out.erMode && !out.esppErMode) return null;
     const ex = sheetContext && sheetContext.id ? state.income.find(function (i) { return i.id === sheetContext.id; }) : null;
     if (ex && ex.savings && ex.savings.rrspTaxSavedPerPay && ex.savings.rrsp === out.rrsp && ex.savings.gross === out.gross) out.rrspTaxSavedPerPay = ex.savings.rrspTaxSavedPerPay;
     if (ex && ex.savings && ex.savings.esppExtraTaxPerPay && ex.savings.esppEmployer === out.esppEmployer && ex.savings.gross === out.gross) out.esppExtraTaxPerPay = ex.savings.esppExtraTaxPerPay;
@@ -6315,6 +6450,7 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
   }
 
   function bindIncomeFormEvents() {
+    setTimeout(updateSavingsMatchOut, 0);
     const freq = document.getElementById("f-freq");
     if (freq) freq.addEventListener("click", function (e) {
       const b = e.target.closest("button[data-freq]");
@@ -7257,7 +7393,25 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
     const v = f.tagName === "SELECT" ? f.value : String(f.value).replace(/[^0-9.]/g, "");
     taxIn()[key] = v;
     persist();
+    if (f.tagName !== "SELECT") {
+      // Typing in a box must not rebuild the page: the next box you tap would lose focus and your typing.
+      f.value = v;
+      if (refreshTaxLive()) return;
+      setTimeout(function () { const a = document.activeElement; if (!(a && a.matches && a.matches("[data-tax]"))) render(); }, 0);
+      return;
+    }
     render();
+  });
+  document.getElementById("content").addEventListener("input", function (e) {
+    const f = e.target.closest("[data-tax]");
+    if (!f || f.tagName === "SELECT") return;
+    taxIn()[f.getAttribute("data-tax")] = String(f.value).replace(/[^0-9.]/g, "");
+    clearTimeout(refreshTaxLive._t);
+    refreshTaxLive._t = setTimeout(refreshTaxLive, 350);
+  });
+  document.getElementById("content").addEventListener("click", function (e) {
+    if (!e.target.closest("#tax-match-example")) return;
+    Object.assign(taxIn(), MATCH_EXAMPLE); persist(); render();
   });
   document.getElementById("app").addEventListener("click", function (e) {
     const sum = e.target.closest("details.collapsible > summary");
@@ -7592,7 +7746,23 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
   document.getElementById("alert-ok").addEventListener("click", function () { closeAlert(true); });
 
 
-  document.getElementById("sheet-body").addEventListener("input", function () { if (sheetMode === "gtitem") updateTripPreview(); });
+  document.getElementById("sheet-body").addEventListener("input", function () { if (sheetMode === "gtitem") updateTripPreview(); else if (sheetMode === "income") updateSavingsMatchOut(); });
+  document.getElementById("sheet-body").addEventListener("change", function (e) {
+    if (sheetMode !== "income") return;
+    const id = e.target && e.target.id;
+    if (id === "f-sermode") { const m = e.target.value === "match"; document.getElementById("f-ser-match").hidden = !m; document.getElementById("f-ser-amount").hidden = m; }
+    if (id === "f-sespmode") { const m = e.target.value === "match"; document.getElementById("f-sesp-match").hidden = !m; document.getElementById("f-sesp-amount").hidden = m; }
+    updateSavingsMatchOut();
+  });
+  document.getElementById("sheet-body").addEventListener("click", function (e) {
+    if (sheetMode !== "income" || !e.target.closest("#f-smatch-example")) return;
+    const set = function (id, v) { const el = document.getElementById(id); if (el) el.value = v; };
+    set("f-sermode", "match"); set("f-serratio", "100"); set("f-sercap", "4"); set("f-sercapon", "employer"); set("f-sermon", "rrsp");
+    set("f-sespmode", "match"); set("f-sespprat", "50"); set("f-sesppcap", "3");
+    document.getElementById("f-ser-match").hidden = false; document.getElementById("f-ser-amount").hidden = true;
+    document.getElementById("f-sesp-match").hidden = false; document.getElementById("f-sesp-amount").hidden = true;
+    updateSavingsMatchOut();
+  });
   document.getElementById("content").addEventListener("change", function (e) {
     if (e.target && e.target.id === "staples-name") { state.grocery.name = e.target.value.trim().slice(0, 60) || "Weekly"; e.target.value = state.grocery.name; persist(); render(); return; }
     const t = currentTrip();
@@ -7763,6 +7933,8 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
     openSubSheet: openSubSheet,
     switchTab: function (tab) { state.tab = tab; render(); },
     setMonth: function (ym) { state.selectedMonth = ym; persist(); render(); },
+    taxLiveFor: taxLiveFor,
+    openIncomeSheet: function (i) { openIncomeSheet(i || { name: "", amount: "", frequency: "bi-weekly", type: "salary", nextPayment: todayISO() }); },
     openTaxes: function (seg) { taxSeg = seg || "income"; state.tab = "taxes"; render(); },
     setTaxInputs: function (o) { Object.assign(taxIn(), o); persist(); render(); },
     setSpendingView: function (view, mode) { expView = view || "overview"; if (mode) { expMode = mode; if (mode === "year") expYear = selectedYearMonth().year; } state.tab = "expenses"; render(); },
