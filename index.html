@@ -8878,6 +8878,8 @@ function isNativeApp() { return !!(window.Capacitor && typeof window.Capacitor.i
       render();
       return;
     }
+    const secAdd = e.target.closest("#content #btn-add-sub, #content #btn-add-fixed");
+    if (secAdd) { openAddOverlay(secAdd.id === "btn-add-sub" ? "subs" : "fixed"); return; }
     const rcAdd = e.target.closest("[data-recurring-add]");
     if (rcAdd) { openAddOverlay(rcAdd.getAttribute("data-recurring-add")); return; }
     const expViewBtn = e.target.closest("[data-exp-view]");
