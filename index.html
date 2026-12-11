@@ -1133,6 +1133,59 @@ html { background: var(--bg); }
 .t4-box { font-weight: 800; color: #5856D6; font-size: 15px; }
 .t4-line { font-size: 12px; color: var(--text-secondary); }
 #tax-seg button { font-size: 13px; }
+
+/* ===== Grocery shopping lists ===== */
+.nav-actions button, #nav-actions button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; cursor: pointer; }
+.nav-actions { align-items: center; }
+#nav-actions { display: flex; gap: 8px; }
+.pill-btn { white-space: nowrap; flex-shrink: 0; min-height: 32px; min-width: 44px; position: relative; z-index: 1; touch-action: manipulation; }
+.back-link { display: inline-flex; align-items: center; gap: 6px; color: var(--blue); font-size: 17px; font-weight: 600; padding: 8px 4px 10px 0; min-height: 44px; touch-action: manipulation; }
+.back-link:active { opacity: .6; }
+.page-in { animation: gpage .26s cubic-bezier(.2,.8,.2,1); }
+@keyframes gpage { from { opacity: 0; transform: translateX(22px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .page-in { animation: none; } }
+.gt-total {
+  position: sticky; top: 0; z-index: 6;
+  display: grid; grid-template-columns: 1fr auto; align-items: baseline; row-gap: 2px;
+  padding: 14px 16px; margin: 0 0 14px; border-radius: 20px;
+  background: var(--glass-strong, var(--card)); border: 1px solid var(--glass-border, transparent);
+  -webkit-backdrop-filter: saturate(180%) blur(24px); backdrop-filter: saturate(180%) blur(24px);
+  box-shadow: var(--glass-shadow, var(--shadow));
+}
+.gt-total .k { font-size: 14px; font-weight: 600; color: var(--text-secondary); }
+.gt-total .v { font-size: 30px; font-weight: 800; letter-spacing: -0.8px; }
+.gt-total .gt-sub { grid-column: 1 / -1; font-size: 13px; color: var(--text-secondary); }
+.gt-meta { display: grid; gap: 10px; margin-bottom: 14px; padding: 12px; }
+.gt-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.gt-two .field { padding-left: 10px; padding-right: 10px; min-width: 0; }
+.gt-taxbox summary { font-size: 13px; font-weight: 600; color: var(--blue); cursor: pointer; padding: 4px 2px; list-style: none; }
+.gt-taxbox summary::-webkit-details-marker { display: none; }
+.gt-taxbox[open] summary { margin-bottom: 6px; }
+.gt-main .title { white-space: normal; overflow: visible; text-overflow: clip; }
+.gt-field label { display: block; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .3px; color: var(--text-secondary); margin: 0 0 4px 2px; }
+.gt-field .field { width: 100%; }
+.gt-actions { display: grid; gap: 4px; margin-bottom: 4px; }
+.gt-cam { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.gt-actions .ghost-btn { height: 40px; font-size: 15px; font-weight: 600; }
+.gt-row { padding: 8px 12px 8px 8px; gap: 8px; align-items: center; }
+.gt-main { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; text-align: left; background: none; padding: 4px; touch-action: manipulation; }
+.gt-thumb { width: 48px; height: 48px; border-radius: 12px; object-fit: cover; flex-shrink: 0; background: var(--fill); }
+.gt-thumb.ph { display: grid; place-items: center; font-size: 22px; }
+.gt-step { display: inline-flex; align-items: center; background: var(--fill); border-radius: 16px; flex-shrink: 0; }
+.gt-step button { width: 34px; height: 34px; font-size: 20px; font-weight: 600; color: var(--blue); touch-action: manipulation; }
+.gt-step .q { min-width: 22px; text-align: center; font-size: 15px; font-weight: 700; }
+.gt-wtag { font-size: 12px; font-weight: 700; color: var(--text-secondary); background: var(--fill); border-radius: 10px; padding: 4px 8px; flex-shrink: 0; }
+.gt-edit-photo { text-align: center; margin: 0 0 12px; }
+.gt-edit-photo img { max-width: 120px; max-height: 120px; border-radius: 16px; }
+.gt-stepper { display: grid; grid-template-columns: 52px 1fr 52px; gap: 8px; align-items: center; }
+.gt-stepper button { height: 44px; border-radius: 12px; background: var(--fill); color: var(--blue); font-size: 22px; font-weight: 600; touch-action: manipulation; }
+.gt-stepper .field { text-align: center; }
+.gt-weight { display: grid; grid-template-columns: 1fr 120px; gap: 10px; align-items: center; }
+.gt-preview { font-size: 15px; font-weight: 600; color: var(--text-secondary); margin: 2px 2px 12px; min-height: 20px; }
+.update-banner { position: absolute; left: 12px; right: 12px; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); z-index: 80; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 18px; background: rgba(28,28,30,.94); color: #fff; font-size: 14px; font-weight: 600; }
+.update-banner span { flex: 1; }
+.update-banner button { background: var(--blue); color: #fff; border-radius: 12px; padding: 8px 14px; font-weight: 700; font-size: 14px; }
+.version-note { text-align: center; font-size: 12px; color: var(--text-tertiary); margin: 6px 0 4px; }
   </style>
 </head>
 <body>
@@ -1205,6 +1258,8 @@ html { background: var(--bg); }
   </div>
 
   <input class="hidden-file" id="receipt-input" type="file" accept="image/*" capture="environment">
+  <input class="hidden-file" id="gphoto-input" type="file" accept="image/*" capture="environment">
+  <input class="hidden-file" id="gpick-input" type="file" accept="image/*">
 
   <div class="app-toast" id="app-toast" role="status" aria-live="polite"></div>
 
@@ -1699,6 +1754,113 @@ html { background: var(--bg); }
     return toISODate(startOfDay(d));
   }
 
+  /* ---- Grocery shopping lists (trips): photo -> price -> running total ---- */
+  function roundMoney(n) { return Math.round((Number(n) + Number.EPSILON) * 100) / 100; }
+  function numOrNull(v) {
+    if (v === "" || v == null) return null;
+    const n = typeof v === "number" ? v : parseFloat(String(v).replace(",", "."));
+    return isFinite(n) && n >= 0 ? n : null;
+  }
+  function defaultGroceryTrip(dateISO, id) {
+    return { id: id || ("t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7)), date: dateISO || toISODate(new Date()), store: "", taxRate: "", items: [] };
+  }
+  // price = unit price (per item, or per kg/lb when mode is weight). Never guessed: null means "no price yet".
+  function groceryLineTotal(it) {
+    if (!it) return 0;
+    const price = numOrNull(it.price);
+    if (price == null) return 0;
+    if (it.mode === "weight") {
+      const w = numOrNull(it.weight);
+      return w == null ? 0 : roundMoney(price * w);
+    }
+    const q = numOrNull(it.qty);
+    return roundMoney(price * (q == null ? 1 : q));
+  }
+  function groceryTripTotals(trip) {
+    const items = (trip && trip.items) || [];
+    let subtotal = 0, unpriced = 0;
+    items.forEach(function (it) {
+      const priced = numOrNull(it.price) != null && (it.mode !== "weight" || numOrNull(it.weight) != null);
+      if (!priced) unpriced++;
+      subtotal += groceryLineTotal(it);
+    });
+    subtotal = roundMoney(subtotal);
+    const rate = numOrNull(trip && trip.taxRate);
+    const tax = rate == null ? null : roundMoney(subtotal * rate / 100);
+    return { subtotal: subtotal, count: items.length, unpriced: unpriced, tax: tax, total: tax == null ? subtotal : roundMoney(subtotal + tax) };
+  }
+  function sanitizeGroceryTrips(arr) {
+    if (!Array.isArray(arr)) return [];
+    return arr.filter(function (t) { return t && typeof t === "object" && t.id; }).map(function (t) {
+      return {
+        id: String(t.id),
+        date: /^\d{4}-\d{2}-\d{2}$/.test(String(t.date || "")) ? t.date : toISODate(new Date()),
+        store: String(t.store || "").slice(0, 80),
+        taxRate: numOrNull(t.taxRate) == null ? "" : numOrNull(t.taxRate),
+        items: (Array.isArray(t.items) ? t.items : []).filter(function (i) { return i && i.id; }).map(function (i) {
+          return {
+            id: String(i.id),
+            name: String(i.name || "").slice(0, 120),
+            price: numOrNull(i.price) == null ? "" : numOrNull(i.price),
+            mode: i.mode === "weight" ? "weight" : "qty",
+            qty: numOrNull(i.qty) == null ? 1 : numOrNull(i.qty),
+            weight: numOrNull(i.weight) == null ? "" : numOrNull(i.weight),
+            unit: i.unit === "lb" ? "lb" : "kg",
+            thumb: typeof i.thumb === "string" && /^data:image\//.test(i.thumb) ? i.thumb : "",
+            priceSource: i.priceSource === "photo" ? "photo" : "manual"
+          };
+        })
+      };
+    });
+  }
+  // Read a shelf tag / label from OCR text. Returns what is actually printed; prices are never invented.
+  // unitPrice entries are things like "$5.49/kg" or "$2.49 per lb" (loose produce sold by weight).
+  function parseShelfTag(text) {
+    const raw = String(text || "");
+    const lines = raw.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
+    const found = [];
+    const amountRe = /(?:\$|S\s?)?\b(\d{1,4})\s?[.,]\s?(\d{2})\b|\$\s?(\d{1,4})\b(?!\s?[.,]\d)/g;
+    lines.forEach(function (line, li) {
+      let m;
+      amountRe.lastIndex = 0;
+      while ((m = amountRe.exec(line))) {
+        const hasCents = m[1] != null;
+        const val = hasCents ? parseFloat(m[1] + "." + m[2]) : parseFloat(m[3]);
+        if (!isFinite(val) || val <= 0 || val > 9999) continue;
+        const after = line.slice(m.index + m[0].length, m.index + m[0].length + 14).toLowerCase();
+        const before = line.slice(Math.max(0, m.index - 12), m.index).toLowerCase();
+        let unit = null, per100 = false;
+        // OCR often reads "lb" as "1b"/"Ib" and "kg" as "kq", so accept those too.
+        if (/^\s*(\/|per\s|a\s)?\s*(k[gq9]\b|kilo)/.test(after)) unit = "kg";
+        else if (/^\s*(\/|per\s|a\s)?\s*([l1i|]bs?\b|pounds?)/.test(after)) unit = "lb";
+        else if (/^\s*(\/|per\s)\s*100\s?(g|ml)/.test(after) || /per\s*100\s?(g|ml)\s*$/.test(before)) per100 = true;
+        else if (/^\s*(\/|per\s)\s*(ea|each|unit|l\b|ml|g\b|100)/.test(after)) per100 = true;
+        const looksLikeCurrency = /\$/.test(m[0]) || /\$/.test(before.slice(-2));
+        found.push({ value: val, unit: unit, per100: per100, dollar: looksLikeCurrency || !hasCents, hasCents: hasCents, line: li });
+      }
+    });
+    const plain = found.filter(function (f) { return !f.unit && !f.per100 && f.hasCents; });
+    const byWeight = found.filter(function (f) { return f.unit; });
+    let price = null, unit = null, alternatives = 0;
+    if (byWeight.length) { price = byWeight[0].value; unit = byWeight[0].unit; alternatives = byWeight.length - 1 + plain.length; }
+    else if (plain.length) {
+      const dollars = plain.filter(function (f) { return f.dollar; });
+      const pick = (dollars.length ? dollars : plain)[0];
+      price = pick.value; alternatives = plain.length - 1;
+    }
+    return { price: price, unit: unit, alternatives: alternatives, name: guessItemName(lines), rawText: raw };
+  }
+  function guessItemName(lines) {
+    let best = "";
+    for (let i = 0; i < lines.length; i++) {
+      const l = lines[i].replace(/\$?\s?\d{1,4}\s?[.,]\s?\d{2}\s*(\/|per\s)?\s*(k[gq9]|[l1i|]bs?|100\s?g|100\s?ml|ea|each)?/ig, " ").replace(/[^A-Za-z0-9&'%.,\- ]/g, " ").replace(/\s+/g, " ").trim();
+      const letters = (l.match(/[A-Za-z]/g) || []).length;
+      if (letters < 3 || /^(save|sale|price|each|per|was|now|unit|upc|sku|reg|regular)\b/i.test(l)) continue;
+      if (!best && letters >= 4) best = l;
+    }
+    return best.slice(0, 60);
+  }
+
   function defaultGroceryList() {
     return { cycle: "weekly", nextDate: toISODate(new Date()), items: [] };
   }
@@ -2123,6 +2285,7 @@ html { background: var(--bg); }
       fixedExpenses: [],
       taxInputs: {},
       grocery: defaultGroceryList(),
+      groceryTrips: [],
       selectedMonth: yearMonthOf(new Date()),
       followedStores: [],
       customStores: [],
@@ -2144,6 +2307,7 @@ html { background: var(--bg); }
     d.grocery = data.grocery && typeof data.grocery === "object"
       ? { cycle: data.grocery.cycle === "bi-weekly" ? "bi-weekly" : "weekly", nextDate: data.grocery.nextDate || toISODate(new Date()), items: Array.isArray(data.grocery.items) ? data.grocery.items : [] }
       : defaultGroceryList();
+    d.groceryTrips = sanitizeGroceryTrips(data.groceryTrips);
     if (data.selectedMonth && /^\d{4}-\d{2}$/.test(data.selectedMonth)) d.selectedMonth = data.selectedMonth;
     d.followedStores = Array.isArray(data.followedStores) ? data.followedStores : [];
     d.customStores = Array.isArray(data.customStores) ? data.customStores : [];
@@ -2592,6 +2756,11 @@ html { background: var(--bg); }
     groceryMonthlyEstimate: groceryMonthlyEstimate,
     rollGroceryDate: rollGroceryDate,
     defaultGroceryList: defaultGroceryList,
+    defaultGroceryTrip: defaultGroceryTrip,
+    groceryLineTotal: groceryLineTotal,
+    groceryTripTotals: groceryTripTotals,
+    sanitizeGroceryTrips: sanitizeGroceryTrips,
+    parseShelfTag: parseShelfTag,
     semiMonthlyDays: semiMonthlyDays,
     daysUntil: daysUntil,
     getSaleEvents: getSaleEvents,
@@ -2634,12 +2803,16 @@ html { background: var(--bg); }
   let pinBuffer = "";
   let pinError = "";
 
+  let groceryView = "lists";      // "lists" | "list" | "staples"
+  let groceryTripId = null;
+  let photoToken = 0;
   const state = {
     subscriptions: [],
     income: [],
     expenses: [],
     fixedExpenses: [],
     grocery: L.defaultGroceryList(),
+    groceryTrips: [],
     selectedMonth: L.yearMonthOf(new Date()),
     followedStores: [],
     customStores: [],
@@ -2696,6 +2869,7 @@ html { background: var(--bg); }
       fixedExpenses: state.fixedExpenses,
       taxInputs: state.taxInputs || {},
       grocery: state.grocery,
+      groceryTrips: state.groceryTrips || [],
       selectedMonth: state.selectedMonth,
       followedStores: state.followedStores,
       customStores: state.customStores,
@@ -2726,6 +2900,8 @@ html { background: var(--bg); }
     state.fixedExpenses = d.fixedExpenses || [];
     state.taxInputs = d.taxInputs || {};
     state.grocery = d.grocery;
+    state.groceryTrips = d.groceryTrips || [];
+    groceryView = "lists"; groceryTripId = null;
     state.selectedMonth = d.selectedMonth;
     state.followedStores = (d.followedStores || []).slice();
     state.customStores = (d.customStores || []).filter(function (c) {
@@ -2764,6 +2940,12 @@ html { background: var(--bg); }
   }
 
   function persistDb() {
+    try { persistDbRaw(); } catch (e) {
+      console.error(e);
+      try { showToast("Could not save: this device's storage is full. Back up in More, then delete old grocery photos."); } catch (e2) {}
+    }
+  }
+  function persistDbRaw() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({
       version: 2,
       currentProfileId: db.currentProfileId,
@@ -3717,8 +3899,252 @@ html { background: var(--bg); }
     return bits.join(" · ");
   }
 
+  /* ---- Groceries: shopping lists (trips) ---- */
+
+  function currentTrip() {
+    return (state.groceryTrips || []).find(function (t) { return t.id === groceryTripId; }) || null;
+  }
+  function tripDateLabel(t) {
+    try { return dateFmt.format(L.parseISODate(t.date)); } catch (e) { return t.date; }
+  }
   function renderGroceries(root) {
-    setNav("Groceries", '<button type="button" class="pill-btn" id="btn-add-gitem">＋ Item</button>');
+    if (groceryView === "staples") return void renderGroceryStaples(root);
+    if (groceryView === "list" && currentTrip()) return void renderGroceryTrip(root);
+    groceryView = "lists";
+    renderGroceryLists(root);
+  }
+
+  function renderGroceryLists(root) {
+    setNav("Groceries", '<button type="button" class="pill-btn" id="btn-add-glist" aria-label="New grocery list">＋ List</button>');
+    const trips = (state.groceryTrips || []).slice().sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
+    const staples = (state.grocery && state.grocery.items) || [];
+    const monthly = L.groceryMonthlyEstimate(state.grocery || L.defaultGroceryList());
+    root.innerHTML =
+      '<div class="page-in">' +
+      (trips.length ? '<div class="group">' + trips.map(function (t) {
+        const tot = L.groceryTripTotals(t);
+        const photos = t.items.filter(function (i) { return i.thumb; }).length;
+        return '<button type="button" class="row" data-open-trip="' + esc(t.id) + '">' +
+          '<span class="glyph" style="background:#34C759"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6"/><circle cx="10" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/></svg></span>' +
+          '<span class="grow"><div class="title">' + esc(t.store || "Grocery list") + '</div><div class="sub">' + esc(tripDateLabel(t)) + " · " + tot.count + (tot.count === 1 ? " item" : " items") + (photos ? " · " + photos + (photos === 1 ? " photo" : " photos") : "") + '</div></span>' +
+          '<span class="meta"><div class="amount tabular">' + esc(money(tot.total)) + '</div></span>' +
+          '<svg class="chevron" width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 1l6 6-6 6"/></svg></button>';
+      }).join("") + "</div>" :
+        '<div class="empty"><h3>No grocery lists yet</h3><p>Tap ＋ List to start one. On the list page, photograph items or shelf tags in the store. Prices on the photo go straight into a running total.</p><button type="button" class="primary" id="btn-add-glist-empty" style="margin-top:12px">Start a list</button></div>') +
+      '<h2 class="group-title">Weekly staples</h2>' +
+      '<div class="group"><button type="button" class="row" id="btn-open-staples">' +
+        '<span class="glyph" style="background:#FF9500">★</span>' +
+        '<span class="grow"><div class="title">Staples &amp; monthly estimate</div><div class="sub">' + staples.length + (staples.length === 1 ? " item" : " items") + " · about " + esc(money(monthly)) + "/month</div></span>" +
+        '<svg class="chevron" width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 1l6 6-6 6"/></svg></button></div>' +
+      '</div>';
+  }
+
+  function tripTotalHtml(t) {
+    const tot = L.groceryTripTotals(t);
+    return '<span class="k">Running total</span><span class="v tabular" id="gt-total-v">' + esc(money(tot.total)) + '</span>' +
+      '<span class="gt-sub">' + tot.count + (tot.count === 1 ? " item" : " items") +
+      (tot.unpriced ? " · " + tot.unpriced + " without a price yet" : "") +
+      (tot.tax != null ? " · incl. estimated tax " + esc(money(tot.tax)) : "") + "</span>";
+  }
+  function updateTripTotal() {
+    const t = currentTrip(); const el = document.getElementById("gt-total");
+    if (t && el) el.innerHTML = tripTotalHtml(t);
+  }
+  function tripItemSub(it) {
+    if (it.price === "" || it.price == null) return "Tap to add the price";
+    if (it.mode === "weight") {
+      if (it.weight === "" || it.weight == null) return money(it.price) + "/" + it.unit + " · tap to enter the weight";
+      return it.weight + " " + it.unit + " × " + money(it.price) + "/" + it.unit;
+    }
+    return (it.qty > 1 ? it.qty + " × " : "") + money(it.price) + (it.qty > 1 ? " each" : "");
+  }
+  function renderGroceryTrip(root) {
+    const t = currentTrip();
+    setNav("List", '<button type="button" class="pill-btn" id="btn-add-gtitem" aria-label="Add item">＋ Item</button>');
+    root.innerHTML =
+      '<div class="page-in">' +
+      '<button type="button" class="back-link" id="btn-glist-back"><svg width="9" height="15" viewBox="0 0 9 15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 1.5 1.5 7.5l6 6"/></svg> Lists</button>' +
+      '<div class="gt-total" id="gt-total" aria-live="polite">' + tripTotalHtml(t) + '</div>' +
+      '<div class="card gt-meta">' +
+        '<div class="gt-two">' +
+          '<div class="gt-field"><label for="gt-date">Date</label><input class="field" id="gt-date" type="date" value="' + esc(t.date) + '"></div>' +
+          '<div class="gt-field"><label for="gt-store">Store</label><input class="field" id="gt-store" value="' + esc(t.store) + '" placeholder="Optional" autocomplete="off"></div>' +
+        '</div>' +
+        '<details class="gt-taxbox"' + (t.taxRate === "" ? "" : " open") + '><summary>Estimated tax (optional)</summary>' +
+          '<div class="gt-field"><input class="field" id="gt-tax" inputmode="decimal" aria-label="Estimated tax percent" value="' + esc(t.taxRate === "" ? "" : t.taxRate) + '" placeholder="% — leave empty for none"></div></details>' +
+      '</div>' +
+      '<div class="gt-actions">' +
+        '<button type="button" class="primary gt-cam" id="btn-gphoto"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l1.6-2.4h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.6"/></svg> Photograph an item</button>' +
+        '<button type="button" class="ghost-btn" id="btn-gpick">Choose a photo instead</button>' +
+      '</div>' +
+      '<p class="hint" style="margin:6px 4px 14px">Take a photo of the item or its shelf tag. If a price is printed on it, Spare reads it on this device and adds it to the total. Check it before you pay.</p>' +
+      (t.items.length ? '<div class="group" id="gt-items">' + t.items.map(function (it) {
+        const line = L.groceryLineTotal(it);
+        return '<div class="row gt-row">' +
+          '<button type="button" class="gt-main" data-gt-edit="' + esc(it.id) + '">' +
+            (it.thumb ? '<img class="gt-thumb" alt="" src="' + it.thumb + '">' : '<span class="gt-thumb ph" aria-hidden="true">🛒</span>') +
+            '<span class="grow"><div class="title">' + esc(it.name || "Item") + '</div><div class="sub">' + esc(tripItemSub(it)) + '</div></span>' +
+            '<span class="meta"><div class="amount tabular">' + (it.price === "" ? "—" : esc(money(line))) + '</div></span>' +
+          '</button>' +
+          (it.mode === "weight" ? '<span class="gt-wtag">' + esc(it.unit) + '</span>' :
+            '<span class="gt-step" role="group" aria-label="Quantity">' +
+              '<button type="button" data-gt-minus="' + esc(it.id) + '" aria-label="Decrease quantity">−</button><span class="q tabular">' + esc(it.qty) + '</span><button type="button" data-gt-plus="' + esc(it.id) + '" aria-label="Increase quantity">＋</button></span>') +
+        '</div>';
+      }).join("") + '</div>' : '<div class="empty"><h3>No items yet</h3><p>Photograph your first item, or tap ＋ Item to type one in.</p></div>') +
+      '<button type="button" class="destructive" id="btn-delete-trip">Delete this list</button>' +
+      '</div>';
+  }
+
+  function createTrip() {
+    const t = L.defaultGroceryTrip(todayISO(), uid());
+    state.groceryTrips = state.groceryTrips || [];
+    state.groceryTrips.push(t);
+    groceryTripId = t.id;
+    groceryView = "list";
+    persist();
+    render();
+    const c = document.getElementById("content"); if (c) c.scrollTop = 0;
+  }
+  function openTrip(id) {
+    groceryTripId = id; groceryView = "list";
+    render();
+    const c = document.getElementById("content"); if (c) c.scrollTop = 0;
+  }
+  async function deleteTrip() {
+    const t = currentTrip(); if (!t) return;
+    const ok = await confirmDialog("Delete this list?", "The list and its photos are removed from this profile. This can't be undone.", "Delete", true);
+    if (!ok) return;
+    state.groceryTrips = state.groceryTrips.filter(function (x) { return x.id !== t.id; });
+    groceryTripId = null; groceryView = "lists";
+    persist(); render();
+  }
+
+  function tripItemFormHtml(it) {
+    const cur = esc(currencyCodeLabel());
+    const w = it.mode === "weight";
+    return (it.thumb ? '<div class="gt-edit-photo"><img alt="Photo of the item" src="' + it.thumb + '"></div>' : "") +
+      '<div class="form-group"><label for="f-tname">Item</label><input class="field" id="f-tname" value="' + esc(it.name || "") + '" placeholder="e.g. Bananas" autocomplete="off"></div>' +
+      '<div class="form-group"><label>Sold by</label><div class="seg" id="gt-mode"><button type="button" data-gmode="qty" class="' + (w ? "" : "on") + '">Count</button><button type="button" data-gmode="weight" class="' + (w ? "on" : "") + '">Weight (loose produce)</button></div></div>' +
+      '<div class="form-group"><label for="f-tprice" id="gt-price-label">' + (w ? "Price per " + esc(it.unit || "kg") : "Price each") + " (" + cur + ')</label><input class="field" id="f-tprice" inputmode="decimal" value="' + esc(it.price === "" || it.price == null ? "" : it.price) + '" placeholder="0.00"></div>' +
+      '<div class="form-group" id="gt-qty-block"' + (w ? " hidden" : "") + '><label for="f-tqty">Quantity</label><div class="gt-stepper"><button type="button" data-gstep="-1" aria-label="Decrease">−</button><input class="field" id="f-tqty" inputmode="numeric" value="' + esc(it.qty == null ? 1 : it.qty) + '"><button type="button" data-gstep="1" aria-label="Increase">＋</button></div></div>' +
+      '<div class="form-group" id="gt-weight-block"' + (w ? "" : " hidden") + '><label for="f-tweight">Weight</label><div class="gt-weight"><input class="field" id="f-tweight" inputmode="decimal" value="' + esc(it.weight === "" || it.weight == null ? "" : it.weight) + '" placeholder="0.00"><div class="seg" id="gt-unit"><button type="button" data-gunit="kg" class="' + (it.unit === "lb" ? "" : "on") + '">kg</button><button type="button" data-gunit="lb" class="' + (it.unit === "lb" ? "on" : "") + '">lb</button></div></div></div>' +
+      '<div class="gt-preview" id="gt-preview"></div>' +
+      (it._existing ? '<button type="button" class="destructive" id="btn-delete">Delete item</button>' : "");
+  }
+  function readTripItemForm() {
+    const mode = sheetContext.mode === "weight" ? "weight" : "qty";
+    const num = function (id) { const v = (document.getElementById(id) || {}).value; return v == null || String(v).trim() === "" ? "" : parseFloat(String(v).replace(",", ".")); };
+    return { mode: mode, unit: sheetContext.unit === "lb" ? "lb" : "kg", price: num("f-tprice"), qty: num("f-tqty"), weight: num("f-tweight"), name: (document.getElementById("f-tname").value || "").trim() };
+  }
+  function updateTripPreview() {
+    const el = document.getElementById("gt-preview"); if (!el || sheetMode !== "gtitem") return;
+    const f = readTripItemForm();
+    const lbl = document.getElementById("gt-price-label");
+    if (lbl) lbl.textContent = (f.mode === "weight" ? "Price per " + f.unit : "Price each") + " (" + currencyCodeLabel() + ")";
+    const probe = { price: f.price, mode: f.mode, qty: f.qty === "" ? 1 : f.qty, weight: f.weight };
+    if (f.price === "" || isNaN(f.price)) { el.textContent = "Enter the price to add it to the total."; return; }
+    if (f.mode === "weight" && (f.weight === "" || isNaN(f.weight))) { el.textContent = "Enter the weight to see the line total."; return; }
+    el.textContent = "Line total: " + money(L.groceryLineTotal(probe));
+  }
+  function openTripItemSheet(it, note) {
+    const draft = it ? Object.assign({ _existing: true }, it) : { name: "", price: "", mode: "qty", qty: 1, weight: "", unit: "kg", thumb: "", priceSource: "manual" };
+    sheetMode = "gtitem";
+    sheetContext = { id: it ? it.id : null, mode: draft.mode, unit: draft.unit, thumb: draft.thumb || "", priceSource: draft.priceSource };
+    openSheet(it ? "Edit item" : "Add item", (note ? '<p class="scan-error" style="margin-top:0">' + esc(note) + "</p>" : "") + tripItemFormHtml(draft));
+    updateTripPreview();
+  }
+  function saveTripItem() {
+    const t = currentTrip(); if (!t) return;
+    const f = readTripItemForm();
+    if (f.price !== "" && (isNaN(f.price) || f.price < 0)) return void toastish("Please enter a valid price or leave it blank.");
+    if (f.mode === "qty" && (f.qty === "" || isNaN(f.qty) || f.qty < 1)) return void toastish("Quantity must be 1 or more.");
+    if (f.mode === "weight" && f.weight !== "" && (isNaN(f.weight) || f.weight < 0)) return void toastish("Please enter a valid weight.");
+    const data = { name: f.name || "Item", price: f.price, mode: f.mode, unit: f.unit, qty: f.mode === "qty" ? Math.round(f.qty) : 1, weight: f.mode === "weight" ? f.weight : "" };
+    if (sheetContext.id) {
+      t.items = t.items.map(function (i) { return i.id === sheetContext.id ? Object.assign({}, i, data, { priceSource: f.price === i.price ? i.priceSource : "manual" }) : i; });
+    } else {
+      t.items.push(Object.assign({ id: uid(), thumb: sheetContext.thumb || "", priceSource: "manual" }, data));
+    }
+    persist(); closeSheet(); render();
+  }
+  function stepTripQty(id, d) {
+    const t = currentTrip(); if (!t) return;
+    t.items = t.items.map(function (i) { return i.id === id ? Object.assign({}, i, { qty: Math.max(1, (Number(i.qty) || 1) + d) }) : i; });
+    persist(); render();
+  }
+
+  // Downscale a photo: returns a canvas whose longest side is at most maxDim.
+  function scaledCanvas(file, maxDim) {
+    return new Promise(function (resolve, reject) {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = function () {
+        const sc = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+        const c = document.createElement("canvas");
+        c.width = Math.max(1, Math.round(img.naturalWidth * sc));
+        c.height = Math.max(1, Math.round(img.naturalHeight * sc));
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        resolve(c);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error("Could not open this photo.")); };
+      img.src = url;
+    });
+  }
+  async function makeThumb(file) {
+    try { return (await scaledCanvas(file, 200)).toDataURL("image/jpeg", 0.6); } catch (e) { return ""; }
+  }
+
+  async function handleGroceryPhoto(file) {
+    const t = currentTrip();
+    if (!t || !file) return;
+    const token = ++photoToken;
+    sheetMode = "ocr-g";
+    sheetContext = { token: token };
+    openSheet("Reading photo", '<div class="ocr-status"><div class="spinner"></div><p id="ocr-msg">Reading the photo…</p></div>', { hideRight: true, left: "Cancel" });
+    const msg = document.getElementById("ocr-msg");
+    const thumbP = makeThumb(file);
+    let tag = { price: null, unit: null, name: "", alternatives: 0 };
+    let ocrNote = "";
+    try {
+      const canvas = await scaledCanvas(file, 1600);
+      const Tesseract = await loadTesseract();
+      const result = await Tesseract.recognize(canvas, "eng", tessRecognizeOptions({
+        logger: function (m) {
+          if (!msg) return;
+          if (m.status === "recognizing text" && m.progress != null) msg.textContent = "Reading the photo… " + Math.round(m.progress * 100) + "%";
+          else if (m.status) msg.textContent = "Preparing reader…";
+        }
+      }));
+      tag = L.parseShelfTag((result && result.data && result.data.text) || "");
+    } catch (err) {
+      console.error(err);
+      ocrNote = (err && err.message) || "Could not read the photo.";
+    }
+    if (token !== photoToken || sheetMode !== "ocr-g") return;   // cancelled
+    const thumb = await thumbP;
+    const item = {
+      id: uid(), name: tag.name || "", price: tag.price == null ? "" : tag.price,
+      mode: tag.unit ? "weight" : "qty", qty: 1, weight: "", unit: tag.unit || "kg",
+      thumb: thumb, priceSource: tag.price == null ? "manual" : "photo"
+    };
+    const live = currentTrip();
+    if (!live) return void closeSheet();
+    live.items.push(item);
+    persist();
+    closeSheet();
+    render();
+    if (tag.price != null && !tag.unit) {
+      showToast("Added " + money(tag.price) + (tag.alternatives ? " · check the price" : "") + " — tap to edit");
+    } else if (tag.price != null && tag.unit) {
+      openTripItemSheet(item, "Found " + money(tag.price) + " per " + tag.unit + ". Enter the weight to add it to the total.");
+    } else {
+      openTripItemSheet(item, ocrNote ? ocrNote + " Add the price yourself." : "No price found on the photo. Enter the price to add it to the total.");
+    }
+  }
+
+  function renderGroceryStaples(root) {
+    setNav("Staples", '<button type="button" class="pill-btn" id="btn-add-gitem">＋ Item</button>');
     const g = state.grocery || L.defaultGroceryList();
     const items = g.items || [];
     const trip = L.groceryTripTotal(items);
@@ -3755,6 +4181,7 @@ html { background: var(--bg); }
     const when = days == null ? "Set a shopping date" : days === 0 ? "Today" : days === 1 ? "Tomorrow" : days < 0 ? "Overdue by " + (-days) + " days" : "In " + days + " days";
 
     root.innerHTML =
+      '<button type="button" class="back-link" id="btn-gstaples-back"><svg width="9" height="15" viewBox="0 0 9 15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 1.5 1.5 7.5l6 6"/></svg> Shopping lists</button>' +
       '<div class="total-chip"><span class="k">Estimated trip total</span><span class="v tabular">' + esc(money(trip)) + "</span></div>" +
       '<div class="total-chip"><span class="k">Estimated monthly grocery cost</span><span class="v tabular">' + esc(money(monthly)) + "</span></div>" +
       '<p class="hint" style="margin-top:-8px">Monthly cost is the trip estimate × 52 ÷ 12 for a weekly list, or × 26 ÷ 12 if you shop bi-weekly. Items without a price are left out of the estimate.</p>' +
@@ -4831,6 +5258,7 @@ html { background: var(--bg); }
         '<button type="button" class="ghost-btn" id="btn-backup">Back up all profiles</button>' +
         '<button type="button" class="ghost-btn" id="btn-restore-backup">Restore backup</button>' +
       '</div>' +
+      '<div class="group" style="margin-top:16px"><button type="button" class="row" id="btn-check-update"><span class="glyph" style="background:#8E8E93">⟳</span><span class="grow"><div class="title">Spare ' + esc((window.SparePWA && window.SparePWA.version) || "") + '</div><div class="sub" id="update-status">Tap to check for updates</div></span></button></div>' +
       '<input type="file" id="backup-input" accept=".json,application/json" hidden>' +
       '<p class="hint">Backup saves every household profile to a file. iPhone keeps data for apps added to the Home Screen, but a backup is extra insurance.</p>';
   }
@@ -5391,6 +5819,7 @@ html { background: var(--bg); }
     state.expenses = data.expenses;
     state.fixedExpenses = data.fixedExpenses || [];
     state.grocery = data.grocery || L.defaultGroceryList();
+    state.groceryTrips = L.sanitizeGroceryTrips(data.groceryTrips);
     state.selectedMonth = L.yearMonthOf(new Date());
     const available = L.storesForCountry(state.country).map(function (s) { return s.id; });
     state.followedStores = (data.followedStores || []).filter(function (id) { return available.indexOf(id) >= 0; });
@@ -5415,6 +5844,8 @@ html { background: var(--bg); }
     state.expenses = [];
     state.fixedExpenses = [];
     state.grocery = L.defaultGroceryList();
+    state.groceryTrips = [];
+    groceryView = "lists"; groceryTripId = null;
     state.selectedMonth = L.yearMonthOf(new Date());
     state.followedStores = [];
     state.customStores = [];
@@ -5543,6 +5974,53 @@ html { background: var(--bg); }
     togglePrivacy();
   });
 
+
+  /* ---- Header action buttons (＋ Add on Subs / Income / Groceries / Fixed bills) ----
+     These live in the header, outside #content, and are re-created on every render. They get their own
+     dedicated handler on the header (separate from the big content delegate) with a touchend fallback, so a
+     problem anywhere else cannot swallow the tap on iPhone. */
+  const HEADER_ACTIONS = {
+    "btn-add-sub": function () { openSubSheet(null); },
+    "btn-add-income": function () { openIncomeSheet({ name: "", amount: "", frequency: "bi-weekly", type: "salary", nextPayment: todayISO() }); },
+    "btn-add-fixed": function () { openFixedSheet({ name: "", category: "Housing", amount: "", frequency: "monthly", nextDue: todayISO() }); },
+    "btn-add-gitem": function () { openGroceryItemSheet(null); },
+    "btn-add-glist": function () { createTrip(); },
+    "btn-add-gtitem": function () { openTripItemSheet(null); }
+  };
+  let lastHeaderTouch = 0;
+  let headerTouchStart = null;
+  function runHeaderAction(btn) {
+    const fn = btn && HEADER_ACTIONS[btn.id];
+    if (!fn) return false;
+    fn();
+    return true;
+  }
+  (function bindHeader() {
+    const navEl = document.querySelector("header.nav");
+    function actionBtn(t) { return t && t.closest ? t.closest("#nav-actions button") : null; }
+    navEl.addEventListener("touchstart", function (e) {
+      const tch = e.touches && e.touches[0];
+      headerTouchStart = tch ? { x: tch.clientX, y: tch.clientY } : null;
+    }, { passive: true });
+    navEl.addEventListener("touchend", function (e) {
+      const b = actionBtn(e.target);
+      const tch = e.changedTouches && e.changedTouches[0];
+      if (!b || !tch || !headerTouchStart) return;
+      const moved = Math.abs(tch.clientX - headerTouchStart.x) + Math.abs(tch.clientY - headerTouchStart.y);
+      const r = b.getBoundingClientRect();
+      const inside = tch.clientX >= r.left - 8 && tch.clientX <= r.right + 8 && tch.clientY >= r.top - 8 && tch.clientY <= r.bottom + 8;
+      if (moved > 12 || !inside) return;
+      lastHeaderTouch = Date.now();
+      if (runHeaderAction(b)) e.preventDefault();   // stops the duplicate synthesized click
+    }, { passive: false });
+    navEl.addEventListener("click", function (e) {
+      const b = actionBtn(e.target);
+      if (!b) return;
+      if (Date.now() - lastHeaderTouch < 700) return;   // already handled by touchend
+      runHeaderAction(b);
+    });
+  })();
+
   document.getElementById("tabbar").addEventListener("click", function (e) {
     const b = e.target.closest("button[data-tab]");
     if (!b) return;
@@ -5578,10 +6056,18 @@ html { background: var(--bg); }
     if (sample) return void loadSample();
     const clear = e.target.closest("#btn-clear");
     if (clear) return void clearAll();
+    if (e.target.closest("#btn-check-update")) {
+      const st = document.getElementById("update-status");
+      if (st) st.textContent = "Checking…";
+      Promise.resolve(window.SparePWA && window.SparePWA.checkForUpdate ? window.SparePWA.checkForUpdate(true) : null).then(function (r) {
+        const el = document.getElementById("update-status");
+        if (!el || !r) return;
+        el.textContent = r.offline ? "Couldn't check (offline)" : r.updateAvailable ? "Update available — tap Reload below" : "You're up to date";
+      });
+      return;
+    }
     if (e.target.closest("#btn-backup")) return void backupAll();
     if (e.target.closest("#btn-restore-backup")) { const bi = document.getElementById("backup-input"); if (bi) { bi.value = ""; bi.click(); } return; }
-    const addSub = e.target.closest("#btn-add-sub");
-    if (addSub) return void openSubSheet(null);
     const preset = e.target.closest("[data-preset]");
     if (preset) {
       const p = currentPresets()[Number(preset.getAttribute("data-preset"))];
@@ -5615,7 +6101,6 @@ html { background: var(--bg); }
       render();
       return;
     }
-    if (e.target.closest("#btn-add-fixed")) return void openFixedSheet({ name: "", category: "Housing", amount: "", frequency: "monthly", nextDue: todayISO() });
     const fixedPreset = e.target.closest("[data-fixed-preset]");
     if (fixedPreset) {
       const pr = L.fixedPresetsForCountry(state.country)[Number(fixedPreset.getAttribute("data-fixed-preset"))];
@@ -5664,8 +6149,6 @@ html { background: var(--bg); }
       render();
       return;
     }
-    const addInc = e.target.closest("#btn-add-income");
-    if (addInc) return void openIncomeSheet({ name: "", amount: "", frequency: "bi-weekly", type: "salary", nextPayment: todayISO() });
     const benefit = e.target.closest("[data-benefit]");
     if (benefit) {
       const b = currentBenefits()[Number(benefit.getAttribute("data-benefit"))];
@@ -5687,8 +6170,20 @@ html { background: var(--bg); }
       if (i) openIncomeSheet(i);
       return;
     }
-    const addG = e.target.closest("#btn-add-gitem");
-    if (addG) return void openGroceryItemSheet(null);
+    const openTripBtn = e.target.closest("[data-open-trip]");
+    if (openTripBtn) return void openTrip(openTripBtn.getAttribute("data-open-trip"));
+    if (e.target.closest("#btn-add-glist-empty")) return void createTrip();
+    if (e.target.closest("#btn-glist-back") || e.target.closest("#btn-gstaples-back")) { groceryView = "lists"; render(); return; }
+    if (e.target.closest("#btn-open-staples")) { groceryView = "staples"; render(); return; }
+    if (e.target.closest("#btn-gphoto")) { const gi = document.getElementById("gphoto-input"); if (gi) { gi.value = ""; gi.click(); } return; }
+    if (e.target.closest("#btn-gpick")) { const gi = document.getElementById("gpick-input"); if (gi) { gi.value = ""; gi.click(); } return; }
+    if (e.target.closest("#btn-delete-trip")) return void deleteTrip();
+    const gtEdit = e.target.closest("[data-gt-edit]");
+    if (gtEdit) { const t = currentTrip(); const it = t && t.items.find(function (x) { return x.id === gtEdit.getAttribute("data-gt-edit"); }); if (it) openTripItemSheet(it); return; }
+    const gtMinus = e.target.closest("[data-gt-minus]");
+    if (gtMinus) return void stepTripQty(gtMinus.getAttribute("data-gt-minus"), -1);
+    const gtPlus = e.target.closest("[data-gt-plus]");
+    if (gtPlus) return void stepTripQty(gtPlus.getAttribute("data-gt-plus"), 1);
     const toggleG = e.target.closest("[data-toggle-item]");
     if (toggleG) {
       toggleGroceryItem(toggleG.getAttribute("data-toggle-item"));
@@ -5790,6 +6285,7 @@ html { background: var(--bg); }
     else if (sheetMode === "income") saveIncome();
     else if (sheetMode === "fixed") saveFixed();
     else if (sheetMode === "gitem") saveGroceryItem();
+    else if (sheetMode === "gtitem") saveTripItem();
     else if (sheetMode === "exp" || sheetMode === "receipt") saveExp();
     else if (sheetMode === "signup-offer") saveOfferEditor();
   });
@@ -5815,6 +6311,17 @@ html { background: var(--bg); }
       row.querySelector(".uname").focus();
       return;
     }
+    if (sheetMode === "gtitem") {
+      const gm = e.target.closest("[data-gmode]");
+      if (gm) { sheetContext.mode = gm.getAttribute("data-gmode"); const w = sheetContext.mode === "weight";
+        document.querySelectorAll("#gt-mode button").forEach(function (b) { b.classList.toggle("on", b === gm); });
+        document.getElementById("gt-qty-block").hidden = w; document.getElementById("gt-weight-block").hidden = !w; updateTripPreview(); return; }
+      const gu = e.target.closest("[data-gunit]");
+      if (gu) { sheetContext.unit = gu.getAttribute("data-gunit");
+        document.querySelectorAll("#gt-unit button").forEach(function (b) { b.classList.toggle("on", b === gu); }); updateTripPreview(); return; }
+      const gs = e.target.closest("[data-gstep]");
+      if (gs) { const inp = document.getElementById("f-tqty"); const v = Math.max(1, (parseInt(inp.value, 10) || 1) + Number(gs.getAttribute("data-gstep"))); inp.value = v; updateTripPreview(); return; }
+    }
     if (e.target.id !== "btn-delete") return;
     if (sheetMode === "signup-offer" && sheetContext && sheetContext.id) {
       return void deleteCustomOffer(sheetContext.id);
@@ -5831,6 +6338,10 @@ html { background: var(--bg); }
       state.expenses = state.expenses.filter(function (s) { return s.id !== sheetContext.id; });
     } else if (sheetMode === "gitem" && sheetContext.id) {
       state.grocery.items = (state.grocery.items || []).filter(function (s) { return s.id !== sheetContext.id; });
+
+    } else if (sheetMode === "gtitem" && sheetContext.id) {
+      const tt = currentTrip();
+      if (tt) tt.items = tt.items.filter(function (s) { return s.id !== sheetContext.id; });
     }
     persist();
     closeSheet();
@@ -5839,6 +6350,23 @@ html { background: var(--bg); }
 
   document.getElementById("alert-cancel").addEventListener("click", function () { closeAlert(false); });
   document.getElementById("alert-ok").addEventListener("click", function () { closeAlert(true); });
+
+
+  document.getElementById("sheet-body").addEventListener("input", function () { if (sheetMode === "gtitem") updateTripPreview(); });
+  document.getElementById("content").addEventListener("change", function (e) {
+    const t = currentTrip();
+    if (!t || !e.target) return;
+    if (e.target.id === "gt-date") { if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) t.date = e.target.value; else e.target.value = t.date; persist(); }
+    else if (e.target.id === "gt-store") { t.store = e.target.value.trim().slice(0, 80); persist(); }
+    else if (e.target.id === "gt-tax") { const v = parseFloat(String(e.target.value).replace(",", ".")); t.taxRate = isFinite(v) && v >= 0 && v <= 100 ? v : ""; if (t.taxRate === "") e.target.value = ""; persist(); updateTripTotal(); }
+  });
+  ["gphoto-input", "gpick-input"].forEach(function (id) {
+    document.getElementById(id).addEventListener("change", function (e) {
+      const file = e.target.files && e.target.files[0];
+      e.target.value = "";
+      if (file) handleGroceryPhoto(file);
+    });
+  });
 
   document.getElementById("receipt-input").addEventListener("change", function (e) {
     const file = e.target.files && e.target.files[0];
@@ -5920,6 +6448,7 @@ html { background: var(--bg); }
       hideProfileGate();
       applySample(sampleData());
     },
+    setGroceryView: function (v) { groceryView = v; if (v !== "list") groceryTripId = null; render(); },
     showProfilePicker: function () { showProfileGate("picker"); },
     hideProfileGate: hideProfileGate,
     selectProfile: function (id) { return pickProfile(id); },

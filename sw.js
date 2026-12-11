@@ -1,7 +1,7 @@
 /* Spare service worker: offline app shell + lazily cached receipt-reader (Tesseract) files. */
-const VERSION = "spare-web-v6";
+const VERSION = "spare-web-v7";
 const SHELL_CACHE = VERSION + "-shell";
-const OCR_CACHE = VERSION + "-ocr";
+const OCR_CACHE = "spare-ocr-v1"; // not tied to the app version, so the big reader files are downloaded once
 
 const SHELL = [
   "./",
@@ -58,16 +58,27 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return; // CDN fallback etc: normal network
 
-  if (req.mode === "navigate") {
-    // Network first for pages so updates arrive; cached shell when offline.
+  // version.json is the update beacon: never answer it from a cache.
+  if (url.pathname.endsWith("/version.json")) return;
+
+  // Pages and app code (html, js, json, manifest): network first, always revalidated, cache only when offline.
+  // This keeps index.html, pwa.js and taxes.js on the same version.
+  const isApp = req.mode === "navigate" || /\.(html|js|json|webmanifest)$/i.test(url.pathname) || url.pathname.endsWith("/");
+  if (isApp && !isOCR(url)) {
     event.respondWith((async () => {
+      const cache = await caches.open(SHELL_CACHE);
       try {
-        const fresh = await fetch(req);
-        const cache = await caches.open(SHELL_CACHE);
-        cache.put("./index.html", fresh.clone());
+        const fresh = await fetch(req.mode === "navigate" ? req.url : req, { cache: "no-cache" });
+        if (fresh && fresh.ok) {
+          if (req.mode === "navigate") cache.put("./index.html", fresh.clone());
+          else cache.put(req, fresh.clone());
+        }
         return fresh;
       } catch (e) {
-        return (await caches.match("./index.html")) || (await caches.match("./")) || new Response("Offline", { status: 503 });
+        const hit = req.mode === "navigate"
+          ? ((await cache.match("./index.html")) || (await caches.match("./")))
+          : await cache.match(req, { ignoreSearch: true });
+        return hit || new Response("Offline", { status: 503 });
       }
     })());
     return;
